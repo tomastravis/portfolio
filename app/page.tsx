@@ -107,6 +107,7 @@ export default function Home() {
   const [motionPaused, setMotionPaused] = useState(false);
   const [language, setLanguage] = useState<Language>("en");
   const hasConversation = turns.length > 0;
+  const assistantLabel = language === "es" ? "IA" : "AI";
   const t = ui[language];
   const recognition = useRef<Recognition | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -229,7 +230,9 @@ export default function Home() {
     <main className="portfolio-main">
       <section className="intro" aria-labelledby="intro-title">
         <div className="intro-copy">
-          <h1 id="intro-title"><span className="first-name">Tomas</span>{" "}Travis <span className="assistant-label">{language === "es" ? "IA" : "AI"}</span></h1>
+          <h1 id="intro-title" aria-label={`Tomas Travis ${assistantLabel}`}>
+            <span className="first-name">Tomas</span>{" "}Travis <span className="assistant-label">{assistantLabel}</span>
+          </h1>
           {!hasConversation && <p className="intro-description"><strong>{t.intro}</strong>{" "}{t.introMore}</p>}
         </div>
         <GlassSculpture active={listening || pending || speaking} paused={motionPaused} compact={hasConversation} />
@@ -272,7 +275,7 @@ export default function Home() {
         <div className="composer-meta">
           {listening && <span>{t.listeningHint}</span>}
           <button type="button" aria-pressed={spoken} onClick={() => { if (spoken) { window.speechSynthesis?.cancel(); setSpeaking(false); } spokenEnabled.current = !spoken; setSpoken(!spoken); }}>
-            <Icon name="sound" />{t.spoken} {spoken ? t.on : t.off}
+            <Icon name="sound" />{`${t.spoken} ${spoken ? t.on : t.off}`}
           </button>
         </div>
         {speaking && <button className="stop-speaking" onClick={() => { window.speechSynthesis?.cancel(); setSpeaking(false); }}>{t.stopSpeaking}</button>}
