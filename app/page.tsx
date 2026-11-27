@@ -4,7 +4,7 @@ import { FormEvent, PointerEvent, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { CanonicalIntent } from "./assistant";
-import { acceptNarration, ConversationReply, resolveConversation } from "./conversation";
+import { acceptNarration, ConversationReply, resolveConversation, selectEvidence } from "./conversation";
 import { profile } from "./profile";
 import { Language, profileText, speechLanguage, ui } from "./i18n";
 
@@ -163,6 +163,9 @@ export default function Home() {
     recognition.current?.abort(); setListening(false);
     window.speechSynthesis?.cancel(); setSpeaking(false);
     const history = turns.filter(turn => turn.id !== retryId && turn.status === "ready").slice(-6).map(turn => turn.question);
+    const dialogue = turns.filter(turn => turn.id !== retryId && turn.status === "ready" &&
+      !(turn.reply.view.type === "conversation" && ["support", "boundary"].includes(turn.reply.view.kind)))
+      .slice(-6).map(turn => ({ question: turn.question, answer: turn.reply.answer }));
     const plan = resolveConversation(clean, history, language);
     const messages = ui[plan.language];
     setLanguage(plan.language);
@@ -170,7 +173,7 @@ export default function Home() {
     const turn: Turn = { id, question: clean, reply: plan, status: "pending" };
     setTurns(previous => retryId ? previous.map(item => item.id === retryId ? turn : item) : [...previous, turn]);
     const controller = new AbortController(); request.current = controller;
-    const timer = setTimeout(() => controller.abort(), 18000);
+    const timer = setTimeout(() => controller.abort(), 55_000);
     const update = (changes: Partial<Turn>) => setTurns(previous => previous.map(item => item.id === id ? { ...item, ...changes } : item));
     // Keep the reading position steady as evidence arrives. Only move to the
     // visitor's submitted question, once, if it isn't already on screen.
@@ -180,7 +183,7 @@ export default function Home() {
     });
     let answer = plan.answer;
     try {
-      const response = await fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", "Accept-Language": plan.language }, body: JSON.stringify({ question: clean, history, language: plan.language }), signal: controller.signal });
+      const response = await fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", "Accept-Language": plan.language }, body: JSON.stringify({ question: clean, history, dialogue, language: plan.language }), signal: controller.signal });
       if (!response.ok || !response.body) throw new Error(response.status === 429 ? messages.rateLimit : messages.connection);
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -197,7 +200,8 @@ export default function Home() {
             const narration = acceptNarration(event, plan);
             if (!narration) throw new Error(messages.unexpected);
             answer = narration; complete = true;
-            update({ reply: { ...plan, answer }, status: "ready", message: event.mode === "fallback" ? messages.aiUnavailable : undefined });
+            const evidence = event.mode === "assistant" ? selectEvidence(plan, event.viewChoice) : plan;
+            update({ reply: { ...evidence, answer }, status: "ready", message: event.mode === "fallback" ? messages.aiUnavailable : undefined });
           }
         }
         if (chunk.done) break;
@@ -257,7 +261,7 @@ export default function Home() {
           <div className="answer-heading"><span className="answer-mark" aria-hidden="true">t.</span><span>Tomas Travis {turn.reply.language === "es" ? "IA" : "AI"}</span>{turn.reply.view.type !== "conversation" && <span className="source-note">{tt.source}</span>}</div>
           {turn.message && <p className="fallback-note" role="status">{turn.message}</p>}
           {turn.reply.view.type !== "conversation" && <h2>{turn.reply.title}</h2>}
-          <p className="answer-prose">{turn.reply.answer}</p>
+          {turn.status !== "pending" && <p className="answer-prose">{turn.reply.answer}</p>}
           <AnswerVisual reply={turn.reply} ask={question => { if (!pending && !listening) void ask(question); }} />
           {turn.reply.suggestContact && <a className="answer-contact" href={`mailto:${profile.contact.email}`}>{tt.direct} <Icon name="arrow" /></a>}
           {(turn.status === "failed" || turn.status === "cancelled") && <button className="retry-button" disabled={pending} onClick={() => void ask(turn.question, turn.id)}>{tt.retry}</button>}

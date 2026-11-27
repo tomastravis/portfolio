@@ -1,4 +1,4 @@
-import { CanonicalIntent, getFactsForScopes, resolveCanonicalIntent } from "./assistant";
+import { CanonicalIntent, resolveCanonicalIntent } from "./assistant";
 import { profile } from "./profile";
 import { explicitLanguage, Language, languageFor, normaliseText, toRoutingEnglish } from "./i18n";
 import { spanishReply } from "./replies.es";
@@ -158,12 +158,6 @@ function scopeReply(question: string, history: string[]): EnglishReply | null {
   return { version: 1, intent: "unknown", title: serious ? "Support" : "Back to Tomas", answer, view: { type: "conversation", kind: serious ? "support" : "boundary" }, followups: serious ? [] : ["Who is Tomas?", "What technologies does he use?"], suggestContact: false };
 }
 
-export function narrationContext(reply: ConversationReply) {
-  // Only application-owned facts and resolved copy enter the optional model.
-  // Never include raw visitor questions or conversation history here.
-  return { language: reply.language, intent: reply.intent, facts: getFactsForScopes([reply.intent]), groundedAnswer: reply.answer };
-}
-
 function resolveEnglishConversation(question: string, history: string[] = []): EnglishReply {
   const clean = question.trim().slice(0, 240);
   const boundary = scopeReply(clean, history);
@@ -241,6 +235,20 @@ export function resolveConversation(question: string, history: string[] = [], pr
 
 // Only this versioned, known component vocabulary crosses the network boundary.
 // Evidence and UI are rebuilt from profile data, never accepted as executable model output.
+const evidenceQuestions = {
+  experience: "Show me his experience", research: "Tell me about his research",
+  education: "What did he study?", skills: "What technologies does he use?",
+  languages: "What languages does he speak?",
+} as const;
+
+export function selectEvidence(plan: ConversationReply, choice: unknown): ConversationReply {
+  if (plan.view.type === "technology" || plan.view.type === "comparison") return plan;
+  if (typeof choice !== "string" || !Object.hasOwn(evidenceQuestions, choice)) return plan;
+  const question = evidenceQuestions[choice as keyof typeof evidenceQuestions];
+  const evidence = resolveEnglishConversation(question);
+  return plan.language === "es" ? spanishReply({ ...evidence, language: "es" }, question) : { ...evidence, language: "en" };
+}
+
 export function acceptNarration(value: unknown, expected: ConversationReply): string | null {
   if (!value || typeof value !== "object") return null;
   const candidate = value as { intent?: unknown; answer?: unknown; language?: unknown };

@@ -36,6 +36,8 @@ Sources, approach and access limits: [Spanish/English research](docs/research/20
 
 ## Next: conversational intelligence
 
+- [ ] Run a real open-weight model for English and Spanish conversation. Send a bounded conversation history and verified profile evidence, and compare warm replies with a cold start on the chosen host. See the [hosting and generative UI research](docs/research/2026-11-27-open-model-and-generative-ui.md).
+- [ ] Verify the language selector applies to future turns and test it with typos, mixed-language follow-ups, and language changes mid-conversation. The short Spanish greeting `hol` has a local regression test.
 - [x] Recognise named technologies and aliases, including Spark/PySpark. Replaced the broad-keyword-only route and inconsistent model-routing path with profile-derived matching and optional narration.
 - [x] Cover "is he good with spark?" with a regression case. Surface PySpark, explain missing proficiency evidence, and avoid inventing a linked role or achievement.
 - [x] Resolve contextual follow-ups from the last six completed questions, including "where did he use it?", "show me more" and "what about Python?". Only recorded profile data supplies facts.
@@ -47,6 +49,7 @@ Sources, approach and access limits: [Spanish/English research](docs/research/20
 
 - [x] Compose question-specific technology details, side-by-side comparisons, focused research, timelines, expandable role evidence and contact actions.
 - [x] Assemble each turn from a constrained component vocabulary. The initial implementation chooses views from resolved questions and profile evidence; it does not execute arbitrary model-generated UI.
+- [ ] Let the model request a timeline, evidence list or side-by-side comparison. Resolve the selected records from the profile and keep one dashboard available for filters and conversational follow-ups.
 - [x] Define a versioned typed contract for answers, evidence, supported views and follow-ups. Validate optional model narration separately; rebuild UI from trusted profile data.
 - [ ] Use charts only when verified numerical data supports them. Never invent metrics, skill percentages, achievements or project details to populate visuals.
 - [x] Acknowledge questions immediately, progressively deliver profile-backed evidence and optional narration, and support cancellation/retry without duplicate turns.
@@ -56,7 +59,8 @@ Sources, approach and access limits: [Spanish/English research](docs/research/20
 
 ## Liquid visual refinement
 
-- [ ] Replace or substantially improve the opening silver sideways-S form. Explore more organic liquid movement and distinctive material/refraction treatments; the current SVG is a placeholder direction, not the final signature visual.
+- [x] Replace the opening silver sideways-S with the liquid glass sculpture.
+- [ ] Make the glass itself bend, twist and swirl, including on touch devices. Prototype a short rendered loop and a lightweight procedural deformation. Compare their mobile performance before choosing one.
 - [ ] Make visual reactions meaningful to listening, preparing an answer and speaking, without claiming the animation measures real microphone levels unless it actually does.
 - [ ] Keep content calm and readable. Preserve the simple conversation layout rather than surrounding it with decorative panels or a dashboard.
 - [ ] Evaluate the effect on physical phones, including Safari, touch input and battery/GPU cost. Keep offscreen pausing, a manual pause control, reduced-motion support and a lightweight fallback.

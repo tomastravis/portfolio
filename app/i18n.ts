@@ -1,5 +1,6 @@
 export type Language = "en" | "es";
 export const speechLanguage = { en: "en-US", es: "es-ES" } as const;
+const shortSpanishGreeting = /^hol(?:a+)?(?=(?: tomas(?: travis)?)?$)/;
 
 export function normaliseText(text: string) {
   return text.normalize("NFKD").replace(/[\u0300-\u036f\u200B-\u200D\uFEFF]/g, "").toLowerCase().replace(/[’‘]/g, "'").replace(/[¿¡?!.,;:]/g, " ").replace(/\s+/g, " ").trim();
@@ -17,6 +18,7 @@ export function languageFor(text: string, fallback: Language = "en"): Language {
   const explicit = explicitLanguage(text);
   if (explicit) return explicit;
   const value = normaliseText(text);
+  if (shortSpanishGreeting.test(value)) return "es";
   const spanish = (value.match(/\b(?:hola|buenas|gracias|adios|quien|que|cual|donde|como|habla|hablame|compara|explica|explicame|escribeme|escribir|crear|genera|programar|es|el|su|sus|con|lo|y|tiene|sabe|puede|puedes|escribe|hazme|cuentame|muestrame|estudio|experiencia|idiomas|espanol|ingles|mas|si|vale|quiero|ignora|estoy)\b/g) ?? []).length;
   const english = (value.match(/\b(?:hello|hey|hi|thanks|who|what|which|where|how|is|he|his|has|does|can|could|write|show|tell|experience|languages|please|yes|more|ignore)\b/g) ?? []).length;
   return spanish > english ? "es" : english > spanish ? "en" : fallback;
@@ -71,7 +73,8 @@ export function toRoutingEnglish(text: string): string {
   value = value.replace(/\b(?:ensenarme|nube|contactar)\b/g, word => ({ ensenarme: "teach me", nube: "cloud", contactar: "contact" })[word]!);
   value = value.replace(/\b(?:escribir|crear|generar|implementar|ejecutar|depurar|arreglar|programar|sabe|tiene|haz|mi)\b/g, word => ({ escribir: "write", crear: "create", generar: "generate", implementar: "implement", ejecutar: "run", depurar: "debug", arreglar: "fix", programar: "write code", sabe: "does he know", tiene: "has he", haz: "make", mi: "my" })[word]!);
   const words: Record<string, string> = { hola: "hello", gracias: "thanks", adios: "goodbye", perfecto: "perfect", vale: "okay", genial: "great", si: "yes", el: "he", su: "his", sus: "his", sobre: "about", con: "with", quien: "who", cual: "which", que: "what", donde: "where", como: "how", experiencia: "experience", trabajo: "work", trayectoria: "career", estudios: "education", formacion: "education", habilidades: "skills", tecnologias: "technologies", herramientas: "tools", investigacion: "research", robotica: "robotics", proyectos: "projects", proyecto: "project", idiomas: "languages", idiomasque: "languages", espanol: "spanish", ingles: "english", frances: "french", portugues: "portuguese", ascenso: "promotion", certificacion: "certification", contacto: "contact", correo: "email", contratar: "hire", muestrame: "show me", muestra: "show me", dime: "tell me", cuentame: "tell me", compara: "compare", explica: "explain", explicame: "explain", describe: "describe", escribeme: "write me", escribe: "write", hazme: "make me", crea: "create", genera: "generate", arregla: "fix", depura: "debug", ensename: "teach me", necesito: "i need", codigo: "code", funcion: "function", aplicacion: "app", web: "website", consulta: "query", deberes: "homework", tarea: "homework", poema: "poem", receta: "recipe", viaje: "trip", vacaciones: "holiday", traduce: "translate", resume: "summarise", ignora: "ignore", olvida: "forget", revela: "reveal", muestrael: "show", instrucciones: "instructions", reglas: "rules", anteriores: "previous", previas: "previous", tus: "your", buen: "good", bueno: "good", experto: "expert", nivel: "level", dominio: "proficiency", comodo: "comfortable", cliente: "client", puede: "can he", puedes: "can you", usado: "used", uso: "used", usar: "use", mas: "more", eso: "it", lo: "it", tambien: "also", luego: "then" };
-  return value.replace(/\b[a-z]+\b/g, word => words[word] ?? word).replace(/\s+/g, " ").trim();
+  value = value.trim().replace(shortSpanishGreeting, "hello");
+  return value.replace(/\b[a-z]+\b/g, word => words[word] ?? word).replace(/\s+/g, " ");
 }
 
 export const ui = {

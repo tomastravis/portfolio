@@ -12,7 +12,7 @@ Module._extensions['.ts'] = (module, filename) => {
   module._compile(compiled.outputText, filename);
 };
 const loadTypeScript = createRequire(import.meta.url);
-const { resolveConversation, readHistory, acceptNarration, classifyScope, narrationContext } = loadTypeScript('../app/conversation.ts');
+const { resolveConversation, readHistory, acceptNarration, classifyScope, selectEvidence } = loadTypeScript('../app/conversation.ts');
 
 test('Spark question surfaces PySpark without inventing expertise or a linked job', () => {
   const reply = resolveConversation('is he good with spark?');
@@ -215,14 +215,16 @@ test('off-topic history cannot supply a technical subject for a later follow-up'
   assert.equal(recovery.view.type, 'technology');
 });
 
-test('model narration context contains only application-owned facts and grounded copy', () => {
-  const marker = 'UNTRUSTED_VISITOR_MARKER';
-  const reply = resolveConversation(`what skills does he have ${marker}`, [`write a script ${marker}`]);
-  assert.equal(reply.view.type, 'profile');
-  const input = narrationContext(reply);
-  assert.deepEqual(Object.keys(input).sort(), ['facts','groundedAnswer','intent','language']);
-  assert.doesNotMatch(JSON.stringify(input), new RegExp(marker));
-  assert.equal(input.intent, 'skills');
+test('model selects localized evidence only from approved views', () => {
+  const reply = resolveConversation('hol');
+  assert.equal(selectEvidence(reply, 'research').view.focus, 'research');
+  assert.equal(selectEvidence(reply, 'education').language, 'es');
+  assert.equal(selectEvidence(reply, '__proto__'), reply);
+  const comparison = resolveConversation('Compare Python and PySpark');
+  assert.equal(selectEvidence(comparison, 'education'), comparison);
+});
+
+test('portfolio questions mentioning potentially unrelated topics remain in scope', () => {
   assert.equal(classifyScope('Does Tomas have prompt injection experience?'), null);
   assert.equal(classifyScope('Did Tomas act as a mentor at work?'), null);
 });
@@ -240,6 +242,20 @@ test('Spanish greetings, introductions and acknowledgements are fully conversati
   assert.equal(resolveConversation('¿Qué hace Tomas?').view.kind, 'introduction');
   assert.equal(resolveConversation('¿Qué sabes de Tomas?').view.kind, 'introduction');
   assert.equal(resolveConversation('¿Eres Tomas?', [], 'es').view.kind, 'assistant');
+});
+
+test('short Spanish greetings are recognised even when the interface starts in English', () => {
+  for (const question of ['hol', '¡Hol!', 'Holaa, Tomás']) {
+    const reply = resolveConversation(question, [], 'en');
+    assert.equal(reply.language, 'es', question);
+    assert.equal(reply.view.kind, 'greeting', question);
+    assert.match(reply.answer, /Hola/);
+    assert.deepEqual(reply.followups, ['¿Quién es Tomas?', 'Muéstrame su experiencia']);
+  }
+
+  const followup = resolveConversation('yes', ['hol']);
+  assert.equal(followup.view.kind, 'introduction');
+  assert.equal(languageFor('HOL deployment', 'en'), 'en');
 });
 
 test('Spanish and English Spark questions preserve identical facts and limitations', () => {
@@ -313,7 +329,7 @@ test('UI dictionaries have matching keys and profile localisation preserves name
 
 test('narration uses a trusted language field and rejects mismatched response locales', () => {
   const reply = resolveConversation('¿Qué estudió?');
-  assert.equal(narrationContext(reply).language, 'es');
+  assert.equal(reply.language, 'es');
   assert.equal(acceptNarration({intent:reply.intent, language:'en', answer:'Wrong language.'}, reply), null);
   assert.match(toRoutingEnglish('¿Dónde lo usó?'), /where did he use it/);
 });
