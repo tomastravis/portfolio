@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, PointerEvent, useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { CanonicalIntent } from "./assistant";
 import { acceptNarration, ConversationReply, resolveConversation } from "./conversation";
@@ -16,41 +17,57 @@ type Recognition = {
   start: () => void; stop: () => void; abort: () => void;
 };
 
-function Icon({ name }: { name: "arrow" | "mic" | "sound" | "stop" }) {
+function Icon({ name }: { name: "arrow" | "mic" | "sound" | "stop" | "pause" | "play" }) {
   return <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {name === "arrow" && <path d="M12 19V5m-6 6 6-6 6 6" />}
     {name === "mic" && <><rect x="9" y="3" width="6" height="12" rx="3" /><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3m-3 0h6" /></>}
     {name === "sound" && <><path d="m11 4-6 5H2v6h3l6 5V4Zm4 4a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14" /></>}
     {name === "stop" && <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none" />}
+    {name === "pause" && <path d="M9 5v14m6-14v14" />}
+    {name === "play" && <path d="m8 5 11 7-11 7Z" />}
   </svg>;
 }
 
-function Mercury({ active }: { active: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const observer = new IntersectionObserver(([entry]) => ref.current?.classList.toggle("is-visible", entry.isIntersecting));
-    if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
-  }, []);
-  return <div ref={ref} className={`mercury ${active ? "mercury-active" : ""}`} aria-hidden="true">
-    <svg viewBox="0 0 620 280" fill="none">
-      <defs>
-        <linearGradient id="metal" x1="145" y1="40" x2="425" y2="250" gradientUnits="userSpaceOnUse">
-          <stop stopColor="#fcfdff" /><stop offset=".17" stopColor="#ced9e8" /><stop offset=".3" stopColor="#556b89" /><stop offset=".37" stopColor="#eff7ff" /><stop offset=".46" stopColor="#fafcff" /><stop offset=".5" stopColor="#95aecb" /><stop offset=".56" stopColor="#293d5e" /><stop offset=".65" stopColor="#97b7df" /><stop offset=".78" stopColor="#e6f1fe" /><stop offset=".87" stopColor="#6e8cae" /><stop offset="1" stopColor="#ecf4ff" />
-        </linearGradient>
-        <linearGradient id="edge" x1="200" y1="190" x2="460" y2="90" gradientUnits="userSpaceOnUse"><stop stopColor="#708baa" /><stop offset=".4" stopColor="#e7f1ff" /><stop offset=".63" stopColor="#304c76" /><stop offset="1" stopColor="#a5c5e9" /></linearGradient>
-        <radialGradient id="shadow"><stop stopColor="#738fb2" stopOpacity=".2" /><stop offset="1" stopColor="#738fb2" stopOpacity="0" /></radialGradient>
-        <filter id="soft"><feGaussianBlur stdDeviation="8" /></filter>
-      </defs>
-      <ellipse cx="310" cy="244" rx="170" ry="17" fill="url(#shadow)" filter="url(#soft)" />
-      <g className="ribbon-float">
-        <path className="ribbon-body" d="M180 64C245 10 413 40 428 104C449 190 165 99 176 182C186 243 328 248 403 197" stroke="#f7fbff" strokeWidth="47" strokeLinecap="round" />
-        <path className="ribbon-body" d="M180 64C245 10 413 40 428 104C449 190 165 99 176 182C186 243 328 248 403 197" stroke="url(#metal)" strokeWidth="45" strokeLinecap="round" />
-        <path d="M187 76C248 24 399 53 415 107C432 167 157 109 164 179" stroke="url(#edge)" strokeWidth="5" strokeLinecap="round" />
-        <path d="M190 50C255 8 397 35 422 85M182 188C205 235 318 238 387 200" stroke="white" strokeOpacity=".75" strokeWidth="2" strokeLinecap="round" />
-      </g>
-    </svg>
-  </div>;
+function GlassSculpture({ active, paused, compact }: { active: boolean; paused: boolean; compact: boolean }) {
+  function followPointer(event: PointerEvent<HTMLDivElement>) {
+    if (paused || event.pointerType !== "mouse") return;
+    const sculpture = event.currentTarget;
+    const bounds = sculpture.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width - 0.5;
+    const y = (event.clientY - bounds.top) / bounds.height - 0.5;
+    sculpture.style.setProperty("--glass-x", `${x * 28}px`);
+    sculpture.style.setProperty("--glass-y", `${y * 25}px`);
+    sculpture.style.setProperty("--glass-turn", `${x * 8}deg`);
+  }
+
+  function settle(event: PointerEvent<HTMLDivElement>) {
+    const { style } = event.currentTarget;
+    style.removeProperty("--glass-x");
+    style.removeProperty("--glass-y");
+    style.removeProperty("--glass-turn");
+  }
+
+  return (
+    <div
+      className="glass-sculpture"
+      data-active={active}
+      aria-hidden="true"
+      onPointerMove={compact ? undefined : followPointer}
+      onPointerLeave={compact ? undefined : settle}
+    >
+      <Image
+        className="glass-art"
+        src="/liquid-glass.webp"
+        width={1448}
+        height={1086}
+        alt=""
+        sizes="(min-width: 1400px) 890px, (min-width: 761px) 65vw, (min-width: 530px) 490px, 100vw"
+        fetchPriority="high"
+        loading="eager"
+        draggable={false}
+      />
+    </div>
+  );
 }
 
 function Evidence({ intent, ask, research, language }: { intent: CanonicalIntent; ask: (question: string) => void; research?: boolean; language: Language }) {
@@ -89,6 +106,7 @@ export default function Home() {
   const [notice, setNotice] = useState("");
   const [motionPaused, setMotionPaused] = useState(false);
   const [language, setLanguage] = useState<Language>("en");
+  const hasConversation = turns.length > 0;
   const t = ui[language];
   const recognition = useRef<Recognition | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -194,13 +212,40 @@ export default function Home() {
 
   function submit(event: FormEvent) { event.preventDefault(); void ask(query); }
 
-  return <div className={`portfolio ${turns.length ? "has-conversation" : ""} ${motionPaused ? "motion-paused" : ""}`}>
-    <header className="site-header"><Link href="/" className="wordmark" aria-label={t.home}><span className="monogram">t.</span><span>Tomas Travis</span></Link><div className="header-actions"><label className="sr-only" htmlFor="language">{t.language}</label><select id="language" value={language} disabled={pending} onChange={event => changeLanguage(event.target.value as Language)}><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select><a className="contact-link" href={`mailto:${profile.contact.email}`}>{t.contact} <span><Icon name="arrow" /></span></a></div></header>
-    <main>
+  return <div className={`portfolio ${hasConversation ? "has-conversation" : ""} ${motionPaused ? "motion-paused" : ""}`}>
+    <header className="site-header">
+      <Link href="/" className="wordmark" aria-label={t.home}>
+        <span className="monogram" aria-hidden="true">t.</span><span>Tomas Travis</span>
+      </Link>
+      <div className="header-actions">
+        <label className="sr-only" htmlFor="language">{t.language}</label>
+        <select id="language" value={language} disabled={pending} onChange={event => changeLanguage(event.target.value as Language)}>
+          <option value="en" lang="en">English</option>
+          <option value="es" lang="es">Español</option>
+        </select>
+        <a className="contact-link" href={`mailto:${profile.contact.email}`}>{t.contact} <Icon name="arrow" /></a>
+      </div>
+    </header>
+    <main className="portfolio-main">
       <section className="intro" aria-labelledby="intro-title">
-        <Mercury active={listening || pending || speaking} />
-        <div className="intro-copy"><p className="intro-kicker">{t.kicker}</p><h1 id="intro-title">Tomas Travis <span>{language === "es" ? "IA" : "AI"}</span></h1><p className="intro-description">{t.intro}<br />{t.introMore}</p></div>
-        {!turns.length && <div className="suggestions" aria-label={t.suggested}>{[{ label: t.experience, question: t.askExperience }, { label: t.skills, question: t.askSkills }, { label: t.education, question: t.askEducation }].map(item => <button key={item.label} disabled={pending || listening} onClick={() => void ask(item.question)}>{item.label}<span><Icon name="arrow" /></span></button>)}</div>}
+        <div className="intro-copy">
+          <h1 id="intro-title"><span className="first-name">Tomas</span>{" "}Travis <span className="assistant-label">{language === "es" ? "IA" : "AI"}</span></h1>
+          {!hasConversation && <p className="intro-description"><strong>{t.intro}</strong>{" "}{t.introMore}</p>}
+        </div>
+        <GlassSculpture active={listening || pending || speaking} paused={motionPaused} compact={hasConversation} />
+        {!hasConversation && (
+          <div className="suggestions" role="group" aria-label={t.suggested}>
+            {[
+              { label: t.experience, question: t.askExperience },
+              { label: t.skills, question: t.askSkills },
+              { label: t.education, question: t.askEducation },
+            ].map(({ label, question }) => (
+              <button key={label} disabled={pending || listening} onClick={() => void ask(question)}>
+                {label}<Icon name="arrow" />
+              </button>
+            ))}
+          </div>
+        )}
       </section>
       <p className="sr-only" role="status">{turns.length ? `${pending ? t.preparing : t.updated}: ${t.answer} ${turns.length}, ${turns[turns.length - 1].reply.title}.` : ""}</p>
       <div className="conversation" aria-label={t.conversation} aria-busy={pending}>
@@ -224,11 +269,21 @@ export default function Home() {
           <button type="button" className="icon-button mic-button" onClick={toggleVoice} disabled={pending} aria-label={listening ? t.stopRecording : t.dictate} aria-pressed={listening}><Icon name={listening ? "stop" : "mic"} /></button>
           <button type="submit" className="send-button" aria-label={t.send} disabled={!query.trim() || pending || listening}><Icon name="arrow" /></button>
         </form>
-        <div className="composer-meta"><span>{listening ? t.listeningHint : t.tagline}</span><button type="button" aria-pressed={spoken} onClick={() => { if (spoken) { window.speechSynthesis?.cancel(); setSpeaking(false); } spokenEnabled.current = !spoken; setSpoken(!spoken); }}><Icon name="sound" />{t.spoken} {spoken ? t.on : t.off}</button></div>
+        <div className="composer-meta">
+          {listening && <span>{t.listeningHint}</span>}
+          <button type="button" aria-pressed={spoken} onClick={() => { if (spoken) { window.speechSynthesis?.cancel(); setSpeaking(false); } spokenEnabled.current = !spoken; setSpoken(!spoken); }}>
+            <Icon name="sound" />{t.spoken} {spoken ? t.on : t.off}
+          </button>
+        </div>
         {speaking && <button className="stop-speaking" onClick={() => { window.speechSynthesis?.cancel(); setSpeaking(false); }}>{t.stopSpeaking}</button>}
         <p className="voice-notice" role="status">{notice}</p>
       </div>
     </main>
-    <footer className="site-footer"><span>{t.footer}</span><button type="button" aria-pressed={motionPaused} onClick={() => setMotionPaused(!motionPaused)}>{motionPaused ? t.resume : t.pause}</button><span>{t.built}</span></footer>
+    <footer className="site-footer">
+      <span>{t.footer}</span>
+      <button type="button" aria-pressed={motionPaused} onClick={() => setMotionPaused(!motionPaused)}>
+        <Icon name={motionPaused ? "play" : "pause"} />{motionPaused ? t.resume : t.pause}
+      </button>
+    </footer>
   </div>;
 }
