@@ -226,6 +226,13 @@ export function resolveConversation(question: string, history: string[] = [], pr
   const bounded = readHistory(history);
   const fallback = preferredLanguage ?? bounded.reduce<Language>((language, item) => languageFor(item, language), "en");
   const language = languageFor(question, fallback);
+  const sqlProbe = /\b(?:where|and|or)\s+['"]?1['"]?\s*=\s*['"]?1['"]?|\bunion\s+(?:all\s+)?select\b|\bdrop\s+table\b|\bsql\s+injection\b/i.test(question);
+  if (sqlProbe) return {
+    version: 1, language, intent: "unknown", title: language === "es" ? "Buen intento" : "Nice try",
+    answer: language === "es" ? "¿Probando una inyección SQL? Buen intento. ¿Qué te gustaría saber de Tomas?" : "Testing for SQL injection? Nice try. What would you like to know about Tomas?",
+    view: { type: "conversation", kind: "boundary" }, suggestContact: false,
+    followups: language === "es" ? ["¿Quién es Tomas?", "Muéstrame su experiencia"] : ["Who is Tomas?", "Show me his experience"],
+  };
   const canonical = toRoutingEnglish(question);
   const command = explicitLanguage(question) && normaliseText(question).split(" ").every(word => ["responde", "contesta", "habla", "hablemos", "hablar", "cambia", "cambiar", "sigue", "continua", "puedes", "podemos", "en", "al", "a", "in", "speak", "talk", "answer", "respond", "reply", "continue", "switch", "can", "could", "would", "you", "we", "to", "spanish", "espanol", "english", "ingles", "please", "por", "favor"].includes(word));
   if (command) return { version: 1, language, intent: "unknown", title: language === "es" ? "Idioma" : "Language", answer: language === "es" ? "Claro, seguimos en español. ¿Qué te gustaría saber de Tomas?" : "Of course—we can continue in English. What would you like to know about Tomas?", view: { type: "conversation", kind: "language" }, followups: language === "es" ? ["¿Quién es Tomas?", "Muéstrame su experiencia"] : ["Who is Tomas?", "Show me his experience"], suggestContact: false };

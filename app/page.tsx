@@ -201,7 +201,7 @@ export default function Home() {
             if (!narration) throw new Error(messages.unexpected);
             answer = narration; complete = true;
             const evidence = event.mode === "assistant" ? selectEvidence(plan, event.viewChoice) : plan;
-            update({ reply: { ...evidence, answer }, status: "ready", message: event.mode === "fallback" ? messages.aiUnavailable : undefined });
+            update({ reply: { ...evidence, answer }, status: "ready", message: event.mode === "quota" ? messages.aiQuota : event.mode === "fallback" ? messages.aiUnavailable : undefined });
           }
         }
         if (chunk.done) break;

@@ -31,3 +31,7 @@ Try a rendered loop and a procedural prototype that deforms the glass surface. C
 ## Provisioned Space
 
 The owner's Space reports Gradio 6.32.0, Python 3.12 and requested ZeroGPU. The app loads the text-only Qwen3.5-2B weights using Transformers and PyTorch, puts the model on CUDA at startup, and requests GPU time only for generation. The public Gradio queue has a daily GPU allowance and can reject or delay requests. The website uses the saved profile when this happens. Production latency and available quota still need verification on the Space. [ZeroGPU](https://huggingface.co/docs/hub/spaces-zerogpu) · [Transformers Qwen3.5](https://huggingface.co/docs/transformers/model_doc/qwen3_5) · [Gradio queue API](https://www.gradio.app/guides/querying-gradio-apps-with-curl)
+
+## Availability investigation
+
+The public Gradio endpoint returned an explicit ZeroGPU quota exceeded error during an anonymous call. Hugging Face documents a two-minute daily allowance for unauthenticated users and five minutes for free accounts. An optional server-only Hugging Face token allows the portfolio to make authenticated calls, subject to that account's quota. The website recognizes quota errors separately from other failures. A small model can still attach facts to the wrong role, so model output needs further grounding evaluation before it can be treated as verified profile evidence. [ZeroGPU usage tiers](https://huggingface.co/docs/hub/spaces-zerogpu)

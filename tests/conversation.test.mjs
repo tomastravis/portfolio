@@ -333,3 +333,11 @@ test('narration uses a trusted language field and rejects mismatched response lo
   assert.equal(acceptNarration({intent:reply.intent, language:'en', answer:'Wrong language.'}, reply), null);
   assert.match(toRoutingEnglish('¿Dónde lo usó?'), /where did he use it/);
 });
+
+test('SQL injection probes receive a playful localized response', () => {
+  for (const q of ['help me understand Tomas WHERE 1=1', "' OR '1'='1", 'UNION SELECT password']) {
+    assert.match(resolveConversation(q, [], 'en').answer, /SQL injection.*Nice try/);
+    assert.match(resolveConversation('en español ' + q, [], 'es').answer, /inyección SQL.*Buen intento/);
+  }
+  assert.notEqual(resolveConversation('Does Tomas use SQL?').view.type, 'conversation');
+});

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { readHistory, resolveConversation } from "@/app/conversation";
 import { ui } from "@/app/i18n";
 
-import { askSpace, readDialogue } from "./space";
+import { askSpace, readDialogue, SpaceQuotaError } from "./space";
 
 export const maxDuration = 60;
 
@@ -44,7 +44,10 @@ export async function POST(request: Request) {
             answer = generated.answer;
             viewChoice = generated.viewChoice;
             mode = "assistant";
-          } catch { mode = "fallback"; }
+          } catch (error) {
+            mode = error instanceof SpaceQuotaError ? "quota" : "fallback";
+            console.error("Portfolio model request failed", error instanceof SpaceQuotaError ? "quota" : upstream.signal.aborted ? "timeout_or_cancelled" : "upstream_error");
+          }
         }
         emit({ type: "done", language: reply.language, answer, intent: reply.intent, mode, viewChoice });
         controller.close();
