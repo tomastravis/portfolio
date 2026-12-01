@@ -33,23 +33,20 @@ export async function POST(request: Request) {
       const emit = (value: unknown) => controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`));
       const timeout = setTimeout(abort, 48_000);
       try {
-        // Deliver useful, source-backed UI before waiting for an optional model.
-        emit({ type: "reply", reply });
-        let answer = reply.answer;
-        let mode = "profile";
-        let viewChoice: unknown = "default";
-        if (reply.view.type !== "conversation" || !["support", "boundary", "language"].includes(reply.view.kind)) {
-          try {
-            const generated = await askSpace(question, reply.language, readDialogue(body.dialogue), upstream.signal);
-            answer = generated.answer;
-            viewChoice = generated.viewChoice;
-            mode = "assistant";
-          } catch (error) {
-            mode = error instanceof SpaceQuotaError ? "quota" : "fallback";
-            console.error("Portfolio model request failed", error instanceof SpaceQuotaError ? "quota" : upstream.signal.aborted ? "timeout_or_cancelled" : "upstream_error");
+        try {
+          const dialogue = readDialogue(body.dialogue);
+          let generated = await askSpace(question, reply.language, dialogue, upstream.signal);
+          const previousAnswers = new Set(dialogue.map(turn => turn.answer.trim().toLocaleLowerCase()));
+          if (previousAnswers.has(generated.answer.trim().toLocaleLowerCase())) {
+            generated = await askSpace(question, reply.language, dialogue, upstream.signal);
+            if (previousAnswers.has(generated.answer.trim().toLocaleLowerCase())) throw new Error("Repeated answer");
           }
+          emit({ type: "done", language: reply.language, answer: generated.answer, intent: reply.intent, mode: "assistant", viewChoice: generated.viewChoice });
+        } catch (error) {
+          const quota = error instanceof SpaceQuotaError;
+          console.error("Portfolio model request failed", quota ? "quota" : upstream.signal.aborted ? "timeout_or_cancelled" : "upstream_error");
+          emit({ type: "error", code: quota ? "quota" : "unavailable" });
         }
-        emit({ type: "done", language: reply.language, answer, intent: reply.intent, mode, viewChoice });
         controller.close();
       } catch { /* A disconnected reader must not keep an upstream request alive. */ }
       finally { clearTimeout(timeout); request.signal.removeEventListener("abort", abort); upstream.abort(); }

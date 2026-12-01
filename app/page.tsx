@@ -163,8 +163,7 @@ export default function Home() {
     recognition.current?.abort(); setListening(false);
     window.speechSynthesis?.cancel(); setSpeaking(false);
     const history = turns.filter(turn => turn.id !== retryId && turn.status === "ready").slice(-6).map(turn => turn.question);
-    const dialogue = turns.filter(turn => turn.id !== retryId && turn.status === "ready" &&
-      !(turn.reply.view.type === "conversation" && ["support", "boundary"].includes(turn.reply.view.kind)))
+    const dialogue = turns.filter(turn => turn.id !== retryId && turn.status === "ready")
       .slice(-6).map(turn => ({ question: turn.question, answer: turn.reply.answer }));
     const plan = resolveConversation(clean, history, language);
     const messages = ui[plan.language];
@@ -195,13 +194,13 @@ export default function Home() {
         for (const line of lines) {
           if (!line.trim()) continue;
           const event = JSON.parse(line);
-          if (event.type === "reply" && event.reply?.version === 1) update({ reply: plan });
+          if (event.type === "error") throw new Error(event.code === "quota" ? messages.aiQuota : messages.aiUnavailable);
           if (event.type === "done") {
             const narration = acceptNarration(event, plan);
             if (!narration) throw new Error(messages.unexpected);
             answer = narration; complete = true;
             const evidence = event.mode === "assistant" ? selectEvidence(plan, event.viewChoice) : plan;
-            update({ reply: { ...evidence, answer }, status: "ready", message: event.mode === "quota" ? messages.aiQuota : event.mode === "fallback" ? messages.aiUnavailable : undefined });
+            update({ reply: { ...evidence, answer }, status: "ready", message: undefined });
           }
         }
         if (chunk.done) break;
@@ -258,14 +257,14 @@ export default function Home() {
       <div className="conversation" aria-label={t.conversation} aria-busy={pending}>
         {turns.map((turn, index) => { const tt = ui[turn.reply.language]; return <section lang={turn.reply.language} id={`turn-${turn.id}`} key={turn.id} ref={index === turns.length - 1 ? latest : undefined} className={`answer-section ${turn.reply.view.type === "conversation" ? "conversational-answer" : ""}`} aria-label={`${tt.answer}: ${turn.question}`}>
           <div className="question-bubble">{turn.question}</div>
-          <div className="answer-heading"><span className="answer-mark" aria-hidden="true">t.</span><span>Tomas Travis {turn.reply.language === "es" ? "IA" : "AI"}</span>{turn.reply.view.type !== "conversation" && <span className="source-note">{tt.source}</span>}</div>
+          <div className="answer-heading"><span className="answer-mark" aria-hidden="true">t.</span><span>Tomas Travis {turn.reply.language === "es" ? "IA" : "AI"}</span>{turn.status === "ready" && turn.reply.view.type !== "conversation" && <span className="source-note">{tt.source}</span>}</div>
           {turn.message && <p className="fallback-note" role="status">{turn.message}</p>}
-          {turn.reply.view.type !== "conversation" && <h2>{turn.reply.title}</h2>}
-          {turn.status !== "pending" && <p className="answer-prose">{turn.reply.answer}</p>}
-          <AnswerVisual reply={turn.reply} ask={question => { if (!pending && !listening) void ask(question); }} />
-          {turn.reply.suggestContact && <a className="answer-contact" href={`mailto:${profile.contact.email}`}>{tt.direct} <Icon name="arrow" /></a>}
+          {turn.status === "ready" && turn.reply.view.type !== "conversation" && <h2>{turn.reply.title}</h2>}
+          {turn.status === "ready" && <p className="answer-prose">{turn.reply.answer}</p>}
+          {turn.status === "ready" && <AnswerVisual reply={turn.reply} ask={question => { if (!pending && !listening) void ask(question); }} />}
+          {turn.status === "ready" && turn.reply.suggestContact && <a className="answer-contact" href={`mailto:${profile.contact.email}`}>{tt.direct} <Icon name="arrow" /></a>}
           {(turn.status === "failed" || turn.status === "cancelled") && <button className="retry-button" disabled={pending} onClick={() => void ask(turn.question, turn.id)}>{tt.retry}</button>}
-          {index === turns.length - 1 && <div className="followups" aria-label={tt.followups}>{turn.reply.followups.map(question => <button key={question} disabled={pending || listening} onClick={() => void ask(question)}>{question}<span aria-hidden="true"> →</span></button>)}</div>}
+          {turn.status === "ready" && index === turns.length - 1 && <div className="followups" aria-label={tt.followups}>{turn.reply.followups.map(question => <button key={question} disabled={pending || listening} onClick={() => void ask(question)}>{question}<span aria-hidden="true"> →</span></button>)}</div>}
         </section>; })}
         {pending && <p role="status" className="thinking"><span />{t.checking} <button onClick={() => request.current?.abort("user")}>{t.stopResponse}</button></p>}
       </div>

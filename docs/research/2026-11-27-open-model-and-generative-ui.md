@@ -35,3 +35,7 @@ The owner's Space reports Gradio 6.32.0, Python 3.12 and requested ZeroGPU. The 
 ## Availability investigation
 
 The public Gradio endpoint returned an explicit ZeroGPU quota exceeded error during an anonymous call. Hugging Face documents a two-minute daily allowance for unauthenticated users and five minutes for free accounts. An optional server-only Hugging Face token allows the portfolio to make authenticated calls, subject to that account's quota. The website recognizes quota errors separately from other failures. A small model can still attach facts to the wrong role, so model output needs further grounding evaluation before it can be treated as verified profile evidence. [ZeroGPU usage tiers](https://huggingface.co/docs/hub/spaces-zerogpu)
+
+## Conversational generation
+
+Transformers documents sampling as a way to produce varied text. The hosted model had greedy generation and dropped history on greetings, so the proposed Space change uses sampling and keeps history. The website sends every question to the model and presents an error with a retry if inference fails. It checks the last six answers for exact duplicates and retries once. The small model can still produce inaccurate profile claims and semantically repetitive text. [Transformers generation strategies](https://huggingface.co/docs/transformers/main/en/generation_strategies)
