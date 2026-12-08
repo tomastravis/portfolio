@@ -341,3 +341,98 @@ test('SQL injection probes receive a playful localized response', () => {
   }
   assert.notEqual(resolveConversation('Does Tomas use SQL?').view.type, 'conversation');
 });
+
+const { readCanvas, careerChoice } = loadTypeScript('../app/career.ts');
+const { askSpace, ModelBusyError, ModelQuotaError } = loadTypeScript('../app/api/assistant/space.ts');
+
+test('career canvas accepts only unique source-backed roles, preserving earlier Space outputs', () => {
+  assert.deepEqual(careerChoice('research'), { layout: 'timeline', roles: ['research'] });
+  assert.deepEqual(careerChoice('experience').roles, ['intern', 'engineer', 'research']);
+  assert.deepEqual(careerChoice('{"layout":"compare","roles":["research","intern"]}'),
+    { layout: 'compare', roles: ['intern', 'research'] });
+  assert.equal(readCanvas({ layout: 'compare', roles: ['research'] }).layout, 'timeline');
+  for (const roles of [[], ['invented'], ['intern', 'intern'], ['research', 'unknown']]) {
+    assert.equal(readCanvas({ layout: 'compare', roles }), null);
+  }
+  assert.equal(careerChoice('{"layout":"unknown","roles":["intern"]}'), null);
+  assert.equal(careerChoice('skills'), null);
+});
+
+test('Space keeps transport failures, exhausted quota and unavailable GPUs distinct', async t => {
+  const fetch = t.mock.method(globalThis, 'fetch');
+  for (const [status, payload, expected] of [
+    [200, { title: 'ZeroGPU quota exceeded' }, ModelQuotaError],
+    [429, { error: 'You have exceeded your GPU quota' }, ModelQuotaError],
+    [200, 'No GPU was available after 60s', ModelBusyError],
+    [503, { detail: 'The queue is full' }, ModelBusyError],
+    [429, { error: 'Too many requests' }, Error],
+    [500, {}, Error],
+  ]) {
+    fetch.mock.mockImplementation(async (_url, init) => init.method === 'POST'
+      ? Response.json(status === 200 ? { event_id: 'test-job' } : payload, { status })
+      : new Response('event: error\ndata: ' + JSON.stringify(payload) + '\n\n'));
+    await assert.rejects(askSpace('hi', 'en', [], new AbortController().signal), e => e.constructor === expected);
+  }
+});
+
+test('Space receives the current manual canvas selection with the most recent turn', async t => {
+  const history = [{ question: 'Where did he work?', answer: 'At NTT DATA.' }];
+  const canvas = { layout: 'timeline', roles: ['intern'] };
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    if (init.method === 'POST') {
+      assert.deepEqual(JSON.parse(init.body).data[2], [{ ...history[0], canvas }]);
+      return Response.json({ event_id: 'job' });
+    }
+    return new Response('event: heartbeat\ndata: null\n\nevent: complete\ndata: ["Live answer","research"]\n\n');
+  });
+  assert.equal((await askSpace('And then?', 'en', history, new AbortController().signal, canvas)).answer, 'Live answer');
+});
+
+test('language selector persists across mixed-language questions and explicit switch commands', () => {
+  assert.equal(resolveConversation('What did he study?', [], 'es', true).language, 'es');
+  assert.equal(resolveConversation('¿Qué estudió?', [], 'en', true).language, 'en');
+  assert.equal(resolveConversation('In English please', [], 'es', true).language, 'en');
+  assert.equal(resolveConversation('hol', [], 'en', false).language, 'es');
+});
+
+test('career positions use calendar months without browser-specific date parsing', () => {
+  const { careerMonth } = loadTypeScript('../app/career.ts');
+  assert.equal(careerMonth('December 2024') - careerMonth('February 2024'), 10);
+  assert.equal(careerMonth('January 2025') - careerMonth('December 2024'), 1);
+});
+
+const { askCloudflare, WorkersAIError } = loadTypeScript('../app/api/assistant/cloudflare.ts');
+
+test('Workers AI validates the generated view and distinguishes quota from temporary capacity', async t => {
+  const saved = [process.env.CLOUDFLARE_ACCOUNT_ID, process.env.CLOUDFLARE_API_TOKEN];
+  process.env.CLOUDFLARE_ACCOUNT_ID = '0'.repeat(32);
+  process.env.CLOUDFLARE_API_TOKEN = 'test';
+  t.after(() => ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'].forEach((key, index) => {
+    if (saved[index] === undefined) delete process.env[key];
+    else process.env[key] = saved[index];
+  }));
+  const fetch = t.mock.method(globalThis, 'fetch');
+  const canvas = { layout: 'timeline', roles: ['intern'] };
+  const ask = () => askCloudflare('¿Dónde?', 'es', [], new AbortController().signal, canvas);
+  const generate = reply => fetch.mock.mockImplementation(async (_url, init) => {
+    const { messages } = JSON.parse(init.body);
+    assert.match(messages[0].content, /Spanish/);
+    assert.deepEqual(JSON.parse(messages.at(-1).content).visibleCanvas, canvas);
+    return Response.json({ choices: [{ message: { content: JSON.stringify(reply) } }] });
+  });
+  generate({ purpose: 'portfolio', answer: 'En NTT DATA.', ...canvas });
+  assert.deepEqual(await ask(), { answer: 'En NTT DATA.', viewChoice: JSON.stringify(canvas) });
+  generate({ purpose: 'portfolio', answer: 'En NTT DATA.', layout: 'timeline', roles: ['fiction'] });
+  await assert.rejects(ask, /invalid_roles/);
+  generate({ purpose: 'redirect', answer: '¿Hablamos de Tomás?', ...canvas });
+  assert.equal((await ask()).viewChoice, 'none');
+  for (const [status, payload, expected] of [
+    [429, { errors: [{ code: 3036 }] }, ModelQuotaError],
+    [429, { error: { code: '3040' } }, ModelBusyError],
+    [401, {}, WorkersAIError],
+  ]) {
+    fetch.mock.mockImplementation(async () => Response.json(payload, { status }));
+    await assert.rejects(ask, error => error.constructor === expected);
+  }
+  assert.equal(selectEvidence(resolveConversation('Tell me about his research'), 'none').view.type, 'conversation');
+});

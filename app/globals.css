@@ -357,7 +357,8 @@ a { color: inherit; text-decoration: none; }
 .has-conversation .first-name { display: inline; }
 
 .has-conversation .glass-sculpture {
-  position: static;
+  position: relative;
+  inset: auto;
   width: 110px;
   flex: none;
   transform: none;
@@ -582,3 +583,64 @@ summary { min-height: 44px; padding-block: 12px; cursor: pointer; color: var(--a
 @media (prefers-reduced-transparency: reduce) {
   .composer { background: #213731; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+.career-canvas {
+  margin-block: 18px 0;
+  padding: clamp(18px, 4vw, 30px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: linear-gradient(140deg, #19312c, var(--reading) 75%);
+}
+.canvas-heading, .canvas-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.canvas-heading { justify-content: space-between; }
+.canvas-heading h2 { font-size: clamp(22px, 4vw, 30px); letter-spacing: -.035em; }
+.canvas-heading button, .role-focus, .canvas-controls button {
+  min-height: 44px; padding: 6px 9px; color: var(--accent); font-size: 13px;
+}
+.canvas-controls { margin: 8px 0 20px; }
+.canvas-controls button { border: 1px solid var(--line); border-radius: 10px; }
+.canvas-controls button[aria-pressed="true"] { background: #c1e9d9; color: #10251d; }
+.career-canvas button:disabled { opacity: .5; }
+.career-records { padding: 0; margin: 0; list-style: none; }
+.career-records h3 { font-size: 18px; font-weight: 520; line-height: 1.25; }
+.timeline-records > li { position: relative; margin-left: 4px; padding: 0 0 18px 20px; border-left: 1px solid #58776d; }
+.timeline-records > li:last-child { padding-bottom: 0; }
+.timeline-records > li::before {
+  position: absolute; content: ""; left: -4px; top: 5px;
+  width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+}
+.compare-records { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(158px, 100%), 1fr)); gap: 16px; }
+.compare-records > li { border-top: 2px solid #83b9a5; padding-top: 12px; }
+.role-focus { padding-inline: 0; text-decoration: underline; text-underline-offset: 4px; }
+.quota-contact { display: flex; width: fit-content; }
+
+.glass-film { position: absolute; inset: 0; height: 100%; opacity: 0; }
+.glass-film[data-playing] { opacity: var(--glass-opacity, .91); }
+.glass-sculpture:has(.glass-film[data-playing]) img { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .glass-sculpture .glass-film { visibility: hidden; }
+  .glass-sculpture:has(.glass-film[data-playing]) img { opacity: .91; }
+}
+
+.role-periods { margin: 0 0 24px; }
+.role-periods figcaption { margin-bottom: 6px; color: var(--muted); font-size: 13px; }
+.role-period { width: 100%; min-height: 44px; display: grid; grid-template-columns: minmax(80px, 22%) 1fr; align-items: center; padding: 0; text-align: left; font-size: 13px; }
+.period-track { position: relative; display: block; height: 18px; border-inline: 1px solid var(--line); background: repeating-linear-gradient(to right, transparent 0 calc(25% - 1px), var(--line) calc(25% - 1px) 25%); }
+.period-track i { position: absolute; top: 4px; height: 10px; border-radius: 12px; background: #88ccba; }
+.period-track i[data-role="intern"] { background: #d3b88f; }
+.period-track i[data-role="research"] { background: #9fb3d5; }
+.role-period:hover .period-track i, .role-period:focus-visible .period-track i { outline: 1px solid var(--foreground); outline-offset: 2px; }
+.period-axis { display: flex; justify-content: space-between; margin-inline-start: max(80px, 22%); color: var(--quiet); font-size: 11px; }
+@media (max-width: 520px) {
+  .compare-records { grid-template-columns: 1fr; }
+}
+
+.quota-contact svg { width: 14px; height: 14px; transform: rotate(45deg); }
+.career-records summary { list-style: none; }
+.career-records summary::-webkit-details-marker { display: none; }
+.career-records summary::before {
+  content: ""; display: inline-block; vertical-align: 2px; margin-inline: 1px 8px;
+  width: 6px; height: 6px; border: solid currentColor; border-width: 1px 1px 0 0;
+  transform: rotate(45deg);
+}
+.career-records details[open] > summary::before { transform: rotate(135deg); }

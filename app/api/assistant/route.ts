@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { readHistory, resolveConversation } from "@/app/conversation";
 import { ui } from "@/app/i18n";
 
-import { askSpace, readDialogue, SpaceQuotaError } from "./space";
+import { askCloudflare, WorkersAIError } from "./cloudflare";
+import { askSpace, readDialogue, ModelBusyError, ModelQuotaError } from "./space";
 
 export const maxDuration = 60;
 
@@ -22,11 +23,12 @@ export async function POST(request: Request) {
   }
   const question = body.question.trim();
   const history = readHistory(body.history);
-  const reply = resolveConversation(question, history, body.language === "es" || body.language === "en" ? body.language : undefined);
+  const reply = resolveConversation(question, history, body.language === "es" || body.language === "en" ? body.language : undefined, body.languageSelected === true);
   const encoder = new TextEncoder();
   const upstream = new AbortController();
   const abort = () => upstream.abort();
-  request.signal.addEventListener("abort", abort, { once: true });
+  if (request.signal.aborted) abort();
+  else request.signal.addEventListener("abort", abort, { once: true });
 
   const stream = new ReadableStream({
     async start(controller) {
@@ -35,17 +37,21 @@ export async function POST(request: Request) {
       try {
         try {
           const dialogue = readDialogue(body.dialogue);
-          let generated = await askSpace(question, reply.language, dialogue, upstream.signal);
+          const cloudflare = Boolean(process.env.CLOUDFLARE_ACCOUNT_ID || process.env.CLOUDFLARE_API_TOKEN);
+          const generate = () => cloudflare
+            ? askCloudflare(question, reply.language, dialogue, upstream.signal, body.canvas)
+            : askSpace(question, reply.language, dialogue, upstream.signal, body.canvas, () => emit({ type: "queued" }));
+          let generated = await generate();
           const previousAnswers = new Set(dialogue.map(turn => turn.answer.trim().toLocaleLowerCase()));
           if (previousAnswers.has(generated.answer.trim().toLocaleLowerCase())) {
-            generated = await askSpace(question, reply.language, dialogue, upstream.signal);
+            generated = await generate();
             if (previousAnswers.has(generated.answer.trim().toLocaleLowerCase())) throw new Error("Repeated answer");
           }
-          emit({ type: "done", language: reply.language, answer: generated.answer, intent: reply.intent, mode: "assistant", viewChoice: generated.viewChoice });
+          emit({ type: "done", language: reply.language, answer: generated.answer, intent: reply.intent, mode: "assistant", provider: cloudflare ? "cloudflare" : "space", viewChoice: generated.viewChoice });
         } catch (error) {
-          const quota = error instanceof SpaceQuotaError;
-          console.error("Portfolio model request failed", quota ? "quota" : upstream.signal.aborted ? "timeout_or_cancelled" : "upstream_error");
-          emit({ type: "error", code: quota ? "quota" : "unavailable" });
+          const code = error instanceof ModelQuotaError ? "quota" : error instanceof ModelBusyError ? "busy" : upstream.signal.aborted ? "timeout" : "unavailable";
+          console.error("Portfolio model request failed", upstream.signal.aborted ? "timeout_or_cancelled" : error instanceof WorkersAIError ? error.message : code);
+          emit({ type: "error", code });
         }
         controller.close();
       } catch { /* A disconnected reader must not keep an upstream request alive. */ }

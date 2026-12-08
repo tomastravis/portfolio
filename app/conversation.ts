@@ -222,10 +222,10 @@ function resolveEnglishConversation(question: string, history: string[] = []): E
   }
 }
 
-export function resolveConversation(question: string, history: string[] = [], preferredLanguage?: Language): ConversationReply {
+export function resolveConversation(question: string, history: string[] = [], preferredLanguage?: Language, languageSelected = false): ConversationReply {
   const bounded = readHistory(history);
   const fallback = preferredLanguage ?? bounded.reduce<Language>((language, item) => languageFor(item, language), "en");
-  const language = languageFor(question, fallback);
+  const language = languageSelected ? explicitLanguage(question) ?? fallback : languageFor(question, fallback);
   const sqlProbe = /\b(?:where|and|or)\s+['"]?1['"]?\s*=\s*['"]?1['"]?|\bunion\s+(?:all\s+)?select\b|\bdrop\s+table\b|\bsql\s+injection\b/i.test(question);
   if (sqlProbe) return {
     version: 1, language, intent: "unknown", title: language === "es" ? "Buen intento" : "Nice try",
@@ -249,7 +249,9 @@ const evidenceQuestions = {
 } as const;
 
 export function selectEvidence(plan: ConversationReply, choice: unknown): ConversationReply {
+  if (choice === "none") return { ...plan, view: { type: "conversation", kind: "casual" }, suggestContact: false };
   if (plan.view.type === "technology" || plan.view.type === "comparison") return plan;
+  if (choice === "technology") choice = "skills";
   if (typeof choice !== "string" || !Object.hasOwn(evidenceQuestions, choice)) return plan;
   const question = evidenceQuestions[choice as keyof typeof evidenceQuestions];
   const evidence = resolveEnglishConversation(question);
