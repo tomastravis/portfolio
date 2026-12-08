@@ -23,14 +23,20 @@ const instructions = [
 ].join("\n");
 
 export class WorkersAIError extends Error {}
+export class RetryableWorkersAIError extends WorkersAIError {}
 
-export async function askCloudflare(question: string, language: Language, history: DialogueTurn[], signal: AbortSignal, visibleCanvas?: unknown) {
+const answerSchema = {
+  type: "object", additionalProperties: false, required: ["answer"],
+  properties: { answer: { type: "string" } },
+};
+
+export async function askCloudflare(question: string, language: Language, history: DialogueTurn[], signal: AbortSignal, visibleCanvas?: unknown, answerOnly = false) {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID;
   const token = process.env.CLOUDFLARE_API_TOKEN;
   if (!account || !/^[a-f0-9]{32}$/i.test(account) || !token) throw new Error("Missing Workers AI configuration");
 
   const messages = [
-    { role: "system", content: instructions + "\nWrite this reply in " + (language === "es" ? "Spanish." : "English.") },
+    { role: "system", content: instructions + (answerOnly ? "\nReturn just the answer field for this turn." : "") + "\nWrite this reply in " + (language === "es" ? "Spanish." : "English.") },
     ...history.flatMap(turn => [{ role: "user", content: turn.question }, { role: "assistant", content: turn.answer }]),
     { role: "user", content: JSON.stringify({ question, visibleCanvas: readCanvas(visibleCanvas) }) },
   ];
@@ -39,7 +45,7 @@ export async function askCloudflare(question: string, language: Language, histor
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({
       model: "@cf/qwen/qwen3.8-27b", messages, reasoning_effort: "low", max_completion_tokens: 768, temperature: 0.6,
-      response_format: { type: "json_schema", json_schema: { name: "portfolio_reply", strict: true, schema } },
+      response_format: { type: "json_schema", json_schema: { name: "portfolio_reply", strict: true, schema: answerOnly ? answerSchema : schema } },
     }),
   });
   const result = await response.json().catch(() => null);
@@ -47,20 +53,30 @@ export async function askCloudflare(question: string, language: Language, histor
     const errors = Array.isArray(result?.errors) ? result.errors : [result?.error];
     if (errors.some((error: { code?: unknown } | null) => Number(error?.code) === 3036)) throw new ModelQuotaError();
     if (response.status === 429) throw new ModelBusyError();
+    if ([502, 503, 504].includes(response.status)) throw new RetryableWorkersAIError(`upstream_http_${response.status}`);
+    if (errors.some((error: { message?: unknown } | null) =>
+      typeof error?.message === "string" && /JSON Mode couldn't be met/i.test(error.message))) {
+      throw new RetryableWorkersAIError("json_mode_failed");
+    }
     throw new WorkersAIError(`upstream_http_${response.status}`);
   }
   const choice = result?.choices?.[0];
-  if (choice?.finish_reason === "length" || typeof choice?.message?.content !== "string") throw new WorkersAIError("incomplete_completion");
+  if (choice?.finish_reason === "length" || typeof choice?.message?.content !== "string") throw new RetryableWorkersAIError("incomplete_completion");
   let reply;
-  try { reply = JSON.parse(choice.message.content); } catch { throw new WorkersAIError("invalid_json"); }
-  if (typeof reply?.answer !== "string" || !reply.answer.trim() || reply.answer.length > 1800 ||
-    !["portfolio", "redirect"].includes(reply.purpose) || !panels.includes(reply.layout) || !Array.isArray(reply.roles)) throw new WorkersAIError("invalid_answer");
-  if (reply.purpose === "redirect") return { answer: reply.answer.trim(), viewChoice: "none" };
-  let viewChoice: string = reply.layout;
-  if (reply.layout === "compare" || reply.layout === "timeline") {
-    const canvas = readCanvas(reply);
-    if (!canvas || canvas.layout !== reply.layout) throw new WorkersAIError("invalid_roles");
-    viewChoice = JSON.stringify(canvas);
-  } else if (reply.roles.length) throw new WorkersAIError("unexpected_roles");
+  try { reply = JSON.parse(choice.message.content); } catch { throw new RetryableWorkersAIError("invalid_json"); }
+  if (typeof reply?.answer !== "string" || !reply.answer.trim() || reply.answer.length > 1800) {
+    throw new RetryableWorkersAIError("invalid_answer");
+  }
+
+  // A dashboard is optional. Validate its selection independently of the generated prose.
+  let viewChoice = "none";
+  if (!answerOnly && reply.purpose === "portfolio" && panels.includes(reply.layout)) {
+    if (reply.layout === "compare" || reply.layout === "timeline") {
+      const canvas = readCanvas(reply);
+      if (canvas) viewChoice = JSON.stringify(canvas);
+    } else {
+      viewChoice = reply.layout;
+    }
+  }
   return { answer: reply.answer.trim(), viewChoice };
 }

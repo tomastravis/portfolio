@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { readHistory, resolveConversation } from "@/app/conversation";
-import { ui } from "@/app/i18n";
+import { readHistory, resolveConversation } from "../../conversation";
+import { ui } from "../../i18n";
 
-import { askCloudflare, WorkersAIError } from "./cloudflare";
+import { askCloudflare, RetryableWorkersAIError, WorkersAIError } from "./cloudflare";
 import { askSpace, readDialogue, ModelBusyError, ModelQuotaError } from "./space";
 
 export const maxDuration = 60;
@@ -38,13 +38,18 @@ export async function POST(request: Request) {
         try {
           const dialogue = readDialogue(body.dialogue);
           const cloudflare = Boolean(process.env.CLOUDFLARE_ACCOUNT_ID || process.env.CLOUDFLARE_API_TOKEN);
-          const generate = () => cloudflare
-            ? askCloudflare(question, reply.language, dialogue, upstream.signal, body.canvas)
+          const generate = (answerOnly = false) => cloudflare
+            ? askCloudflare(question, reply.language, dialogue, upstream.signal, body.canvas, answerOnly)
             : askSpace(question, reply.language, dialogue, upstream.signal, body.canvas, () => emit({ type: "queued" }));
-          let generated = await generate();
+          let generated = await generate().catch(error => {
+            if (!(error instanceof RetryableWorkersAIError)) throw error;
+            console.warn("Retrying portfolio model request", error.message);
+            return null;
+          });
           const previousAnswers = new Set(dialogue.map(turn => turn.answer.trim().toLocaleLowerCase()));
-          if (previousAnswers.has(generated.answer.trim().toLocaleLowerCase())) {
-            generated = await generate();
+          if (!generated || previousAnswers.has(generated.answer.trim().toLocaleLowerCase())) {
+            upstream.signal.throwIfAborted();
+            generated = await generate(generated === null);
             if (previousAnswers.has(generated.answer.trim().toLocaleLowerCase())) throw new Error("Repeated answer");
           }
           emit({ type: "done", language: reply.language, answer: generated.answer, intent: reply.intent, mode: "assistant", provider: cloudflare ? "cloudflare" : "space", viewChoice: generated.viewChoice });

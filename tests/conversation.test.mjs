@@ -423,7 +423,9 @@ test('Workers AI validates the generated view and distinguishes quota from tempo
   generate({ purpose: 'portfolio', answer: 'En NTT DATA.', ...canvas });
   assert.deepEqual(await ask(), { answer: 'En NTT DATA.', viewChoice: JSON.stringify(canvas) });
   generate({ purpose: 'portfolio', answer: 'En NTT DATA.', layout: 'timeline', roles: ['fiction'] });
-  await assert.rejects(ask, /invalid_roles/);
+  assert.deepEqual(await ask(), { answer: 'En NTT DATA.', viewChoice: 'none' });
+  generate({ purpose: 'portfolio', answer: 'Usa Python y SQL.', layout: 'skills', roles: ['intern'] });
+  assert.deepEqual(await ask(), { answer: 'Usa Python y SQL.', viewChoice: 'skills' });
   generate({ purpose: 'redirect', answer: '¿Hablamos de Tomás?', ...canvas });
   assert.equal((await ask()).viewChoice, 'none');
   for (const [status, payload, expected] of [
@@ -434,5 +436,38 @@ test('Workers AI validates the generated view and distinguishes quota from tempo
     fetch.mock.mockImplementation(async () => Response.json(payload, { status }));
     await assert.rejects(ask, error => error.constructor === expected);
   }
+  const { POST } = loadTypeScript('../app/api/assistant/route.ts');
+  const askSkills = async () => {
+    const response = await POST(new Request('http://localhost/api/assistant', {
+      method: 'POST', body: JSON.stringify({ question: 'What technologies does he use?', language: 'en',
+        dialogue: [{ question: 'Help me write a novel.', answer: 'Ask me about Tomás and his work.' }] }),
+    }));
+    return JSON.parse((await response.text()).trim());
+  };
+  let calls = 0;
+  fetch.mock.mockImplementation(async (_url, init) => {
+    calls++;
+    const request = JSON.parse(init.body);
+    const schema = request.response_format.json_schema.schema;
+    assert.equal(request.messages[1].content, 'Help me write a novel.');
+    if (calls === 1) {
+      assert.ok(schema.required.includes('layout'));
+      return Response.json({ choices: [{ message: { content: '{' } }] });
+    }
+    assert.deepEqual(schema.required, ['answer']);
+    return Response.json({ choices: [{ message: { content: '{"answer":"Tomás uses Python and SQL."}' } }] });
+  });
+  const result = await askSkills();
+  assert.equal(calls, 2);
+  assert.equal(result.type, 'done');
+  assert.equal(result.answer, 'Tomás uses Python and SQL.');
+  assert.equal(result.viewChoice, 'none');
+  calls = 0;
+  fetch.mock.mockImplementation(async () => {
+    calls++;
+    return Response.json({ errors: [{ code: 3036 }] }, { status: 429 });
+  });
+  assert.deepEqual(await askSkills(), { type: 'error', code: 'quota' });
+  assert.equal(calls, 1);
   assert.equal(selectEvidence(resolveConversation('Tell me about his research'), 'none').view.type, 'conversation');
 });

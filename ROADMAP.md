@@ -13,6 +13,10 @@ The first conversation canvas is a starting point. The next iteration should fee
 - [ ] **Organic glass motion.** Make the glass form bend, twist and swirl on its own. Test touch devices, reduced motion and performance.
 - [ ] **Language and voice.** Check language switching and mixed-language follow-ups. Validate microphone capture and spoken replies on physical phones, including Safari.
 
+### Technology follow-up after a redirect, 8 December 2026
+
+A visitor saw a service error after tapping “What technologies does he use?” following a successful redirect. The same exchange succeeded on replay. The API now preserves usable generated text when optional dashboard fields are inconsistent. An incomplete reply, a JSON generation failure, or a temporary gateway error gets one further attempt within the original timeout. The quota contact action still appears immediately on confirmed daily exhaustion. [Workers AI JSON mode](https://developers.cloudflare.com/workers-ai/features/json-mode/)
+
 ### Visitor reports from the public Vercel site, 3 December 2026
 
 - [ ] **Conversational heading and education facts.** “so whats tomas like” produced a biography under “Could you give me a little more to go on?” and said Tomás was currently studying for his master's. Check that the generated introduction stands on its own and that any mention of the Data Analytics master's uses the completion date in the profile, June 2024. The preview already hides the generic clarification heading on this path. Verify both the heading and the facts in production.
