@@ -13,6 +13,10 @@ The first conversation canvas is a starting point. The next iteration should fee
 - [ ] **Organic glass motion.** Make the glass form bend, twist and swirl on its own. Test touch devices, reduced motion and performance.
 - [ ] **Language and voice.** Check language switching and mixed-language follow-ups. Validate microphone capture and spoken replies on physical phones, including Safari.
 
+### Comparing listed skills, 11 December 2026
+
+The assistant redirected its own “Compare Python with PySpark” suggestion. The English and Spanish buttons now ask what Tomás’s profile says about both skills. The chat route supplies the same skill records shown in the comparison. Both tools appear in the programming list, and neither has a named role or proficiency rating in the profile. Keep this interaction in the bilingual regression suite.
+
 ### Technology follow-up after a redirect, 8 December 2026
 
 A visitor saw a service error after tapping “What technologies does he use?” following a successful redirect. The same exchange succeeded on replay. The API now preserves usable generated text when optional dashboard fields are inconsistent. An incomplete reply, a JSON generation failure, or a temporary gateway error gets one further attempt within the original timeout. The quota contact action still appears immediately on confirmed daily exhaustion. [Workers AI JSON mode](https://developers.cloudflare.com/workers-ai/features/json-mode/)

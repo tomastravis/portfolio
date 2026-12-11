@@ -122,5 +122,5 @@ export function profileText(text: string, language: Language): string {
 
 export function translatedQuestion(question: string): string {
   const fixed: Record<string, string> = { "Who is Tomas?": "¿Quién es Tomas?", "Show me his experience": "Muéstrame su experiencia", "What did he study?": "¿Qué estudió?", "What technologies does he use?": "¿Qué tecnologías usa?", "What other technologies does he list?": "¿Qué otras tecnologías incluye?", "Tell me about Kubernetes": "Háblame de Kubernetes", "Tell me about his research": "Háblame de su investigación", "What languages does he speak?": "¿Qué idiomas habla?", "Is he good with Spark?": "¿Es bueno con Spark?", "Where did he use Kubernetes?": "¿Dónde usó Kubernetes?", "Compare Python with PySpark": "Compara Python con PySpark" };
-  return fixed[question] ?? question.replace(/^Where did he use (.+)\?$/, "¿Dónde usó $1?").replace(/^Compare (.+) with (.+)$/, "Compara $1 con $2");
+  return fixed[question] ?? question.replace(/^Where did he use (.+)\?$/, "¿Dónde usó $1?").replace(/^What does Tomás’s profile say about (.+) and (.+)\?$/, "¿Qué dice el perfil de Tomás sobre $1 y $2?").replace(/^Compare (.+) with (.+)$/, "Compara $1 con $2");
 }

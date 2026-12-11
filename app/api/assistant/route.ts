@@ -39,7 +39,9 @@ export async function POST(request: Request) {
           const dialogue = readDialogue(body.dialogue);
           const cloudflare = Boolean(process.env.CLOUDFLARE_ACCOUNT_ID || process.env.CLOUDFLARE_API_TOKEN);
           const generate = (answerOnly = false) => cloudflare
-            ? askCloudflare(question, reply.language, dialogue, upstream.signal, body.canvas, answerOnly)
+            ? askCloudflare(question, reply.language, dialogue, upstream.signal, body.canvas, {
+              answerOnly, comparison: reply.view.type === "comparison" ? reply.view.technologies : undefined,
+            })
             : askSpace(question, reply.language, dialogue, upstream.signal, body.canvas, () => emit({ type: "queued" }));
           let generated = await generate().catch(error => {
             if (!(error instanceof RetryableWorkersAIError)) throw error;

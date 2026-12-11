@@ -1,4 +1,5 @@
 import { careerRecords, readCanvas, roleIds } from "../../career";
+import type { TechnologyFact } from "../../conversation";
 import type { Language } from "../../i18n";
 import { profile } from "../../profile";
 import { ModelBusyError, ModelQuotaError, type DialogueTurn } from "./space";
@@ -30,13 +31,19 @@ const answerSchema = {
   properties: { answer: { type: "string" } },
 };
 
-export async function askCloudflare(question: string, language: Language, history: DialogueTurn[], signal: AbortSignal, visibleCanvas?: unknown, answerOnly = false) {
+export async function askCloudflare(question: string, language: Language, history: DialogueTurn[], signal: AbortSignal, visibleCanvas?: unknown,
+  { answerOnly = false, comparison }: { answerOnly?: boolean; comparison?: TechnologyFact[] } = {}) {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID;
   const token = process.env.CLOUDFLARE_API_TOKEN;
   if (!account || !/^[a-f0-9]{32}$/i.test(account) || !token) throw new Error("Missing Workers AI configuration");
 
+  const comparisonContext = comparison ? [
+    "For a skill comparison, even a terse one, compare what Tomás’s profile documents about each named tool. This is a portfolio question. Use purpose portfolio and layout technology.",
+    "Use only these skill records for that comparison. Empty evidence means the profile lists the skill without tying it to a role or project. The profile does not rate proficiency.",
+    JSON.stringify(comparison),
+  ].join("\n") : "";
   const messages = [
-    { role: "system", content: instructions + (answerOnly ? "\nReturn just the answer field for this turn." : "") + "\nWrite this reply in " + (language === "es" ? "Spanish." : "English.") },
+    { role: "system", content: instructions + "\n" + comparisonContext + (answerOnly ? "\nReturn just the answer field for this turn." : "") + "\nWrite this reply in " + (language === "es" ? "Spanish." : "English.") },
     ...history.flatMap(turn => [{ role: "user", content: turn.question }, { role: "assistant", content: turn.answer }]),
     { role: "user", content: JSON.stringify({ question, visibleCanvas: readCanvas(visibleCanvas) }) },
   ];
@@ -70,6 +77,7 @@ export async function askCloudflare(question: string, language: Language, histor
 
   // A dashboard is optional. Validate its selection independently of the generated prose.
   let viewChoice = "none";
+  if (comparison && reply.purpose === "portfolio") return { answer: reply.answer.trim(), viewChoice: "technology" };
   if (!answerOnly && reply.purpose === "portfolio" && panels.includes(reply.layout)) {
     if (reply.layout === "compare" || reply.layout === "timeline") {
       const canvas = readCanvas(reply);

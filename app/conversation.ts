@@ -158,6 +158,10 @@ function scopeReply(question: string, history: string[]): EnglishReply | null {
   return { version: 1, intent: "unknown", title: serious ? "Support" : "Back to Tomas", answer, view: { type: "conversation", kind: serious ? "support" : "boundary" }, followups: serious ? [] : ["Who is Tomas?", "What technologies does he use?"], suggestContact: false };
 }
 
+function compareSkillsQuestion(first: string, second: string) {
+  return `What does Tomás’s profile say about ${first} and ${second}?`;
+}
+
 function resolveEnglishConversation(question: string, history: string[] = []): EnglishReply {
   const clean = question.trim().slice(0, 240);
   const boundary = scopeReply(clean, history);
@@ -200,7 +204,7 @@ function resolveEnglishConversation(question: string, history: string[] = []): E
     if (!comparison && !usage && !proficiency) answer += " You can explore the recorded evidence below, or ask where he used it.";
     return { version: 1, intent: "skills", title: comparison ? "The evidence, side by side" : `A closer look at ${names}`, answer,
       view: { type: comparison ? "comparison" : "technology", technologies },
-      followups: comparison ? ["Show me his experience", "What other technologies does he list?"] : [`Where did he use ${names}?`, `Compare ${names} with ${names === "Python" ? "PySpark" : "Python"}`, "Show me his experience"],
+      followups: comparison ? ["Show me his experience", "What other technologies does he list?"] : [`Where did he use ${names}?`, compareSkillsQuestion(names, names === "Python" ? "PySpark" : "Python"), "Show me his experience"],
       suggestContact: (usage || proficiency) && !linked.length };
   }
 
@@ -213,7 +217,7 @@ function resolveEnglishConversation(question: string, history: string[] = []): E
       }
       return { ...base, title: "His work, in context", answer: "Tomas’s profile covers engineering at NTT DATA and deep-learning research at Universidad Loyola. Open a role to see the work recorded for it.", followups: ["What technologies does he use?", "Tell me about Kubernetes", "What did he study?"] };
     }
-    case "skills": return { ...base, title: "What he works with", answer: `His profile groups technologies into programming, cloud and DevOps, machine learning, frontend, and analytics. ${/certifi/i.test(clean) ? `It also lists ${profile.certification.join(", ")}. ` : ""}Choose a technology to ask a more specific question.`, followups: ["Is he good with Spark?", "Where did he use Kubernetes?", "Compare Python with PySpark"] };
+    case "skills": return { ...base, title: "What he works with", answer: `His profile groups technologies into programming, cloud and DevOps, machine learning, frontend, and analytics. ${/certifi/i.test(clean) ? `It also lists ${profile.certification.join(", ")}. ` : ""}Choose a technology to ask a more specific question.`, followups: ["Is he good with Spark?", "Where did he use Kubernetes?", compareSkillsQuestion("Python", "PySpark")] };
     case "education": return { ...base, title: "From mathematics to data", answer: "Tomas studied Mathematics at Universidad de Sevilla, completed a Master’s in Data Analytics at Universidad Loyola in June 2024, and studied at Universidade de Lisboa through Erasmus.", followups: ["Tell me about his research", "What technologies does he use?", "What languages does he speak?"] };
     case "languages": return { ...base, title: "The languages he lists", answer: `His profile lists ${profile.languages.map(item => `${item.language} (${item.level})`).join(", ")}. ${/comfort|client|good|fluent/i.test(clean) ? "Those are recorded levels; the profile doesn’t establish how comfortable he is in a particular client situation." : "Want to explore his work or studies next?"}`, followups: ["Show me his experience", "What did he study?"], suggestContact: /comfort|client|good|fluent/i.test(clean) };
     case "projects": return { ...base, title: "Let’s separate projects from experience", answer: "There aren’t any standalone project entries in the profile yet. I can show you his recorded professional and research experience, or you can ask Tomas directly for a project example.", followups: ["Show me his experience", "Tell me about his research"], suggestContact: true };

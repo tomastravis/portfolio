@@ -44,6 +44,19 @@ test('comparison uses actual recorded technologies, without fabricated ratings',
   assert.match(reply.answer, /doesn’t rank his proficiency/);
 });
 
+test('skills follow-ups ask about the profile and resolve to the displayed tool pair in both languages', () => {
+  for (const [language, opener, suggestion] of [
+    ['en', 'What technologies does he use?', 'What does Tomás’s profile say about Python and PySpark?'],
+    ['es', '¿Qué tecnologías usa?', '¿Qué dice el perfil de Tomás sobre Python y PySpark?'],
+  ]) {
+    const overview = resolveConversation(opener, [], language, true);
+    assert.ok(overview.followups.includes(suggestion));
+    const reply = resolveConversation(suggestion, [opener], language, true);
+    assert.equal(reply.view.type, 'comparison');
+    assert.deepEqual(reply.view.technologies.map(item => [item.name, item.evidence]), [['Python', []], ['PySpark', []]]);
+  }
+});
+
 test('Kubernetes aliases link only the explicitly recorded internship evidence', () => {
   const reply = resolveConversation('Where did he use k8s?');
   const evidence = reply.view.technologies[0].evidence;
@@ -264,7 +277,7 @@ test('Spanish and English Spark questions preserve identical facts and limitatio
   assert.equal(spanish.language, 'es');
   assert.deepEqual(spanish.view, english.view);
   assert.match(spanish.answer, /no indica un nivel de dominio/);
-  assert.deepEqual(spanish.followups, ['¿Dónde usó PySpark?', 'Compara PySpark con Python', 'Muéstrame su experiencia']);
+  assert.deepEqual(spanish.followups, ['¿Dónde usó PySpark?', '¿Qué dice el perfil de Tomás sobre PySpark y Python?', 'Muéstrame su experiencia']);
 });
 
 test('follow-ups retain their subject across Spanish/English switches', () => {
@@ -444,6 +457,17 @@ test('Workers AI validates the generated view and distinguishes quota from tempo
     }));
     return JSON.parse((await response.text()).trim());
   };
+  fetch.mock.mockImplementation(async (_url, init) => {
+    const system = JSON.parse(init.body).messages[0].content;
+    assert.match(system, /"name":"Python","category":"Programming","source":"Profile \/ Skills \/ Programming","evidence":\[\]/);
+    assert.match(system, /"name":"PySpark","category":"Programming","source":"Profile \/ Skills \/ Programming","evidence":\[\]/);
+    const reply = { answer: 'Both are listed in his profile.', purpose: 'portfolio', layout: 'none', roles: [] };
+    return Response.json({ choices: [{ message: { content: JSON.stringify(reply) } }] });
+  });
+  const compared = await POST(new Request('http://localhost/api/assistant', {
+    method: 'POST', body: JSON.stringify({ question: 'Compare Python with PySpark', history: ['What technologies does he use?'] }),
+  }));
+  assert.equal(JSON.parse((await compared.text()).trim()).viewChoice, 'technology');
   let calls = 0;
   fetch.mock.mockImplementation(async (_url, init) => {
     calls++;
