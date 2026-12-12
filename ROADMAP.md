@@ -10,7 +10,7 @@ The first conversation canvas is a starting point. The next iteration should fee
 - [ ] **Conversation quality and variation.** Evaluate the new sassy personality and repeated questions in both languages on the hosted model. Prevent exact repeats within recent history while keeping a useful retry path if generation fails.
 - [ ] **Generative UI and UX research.** Prototype a conversation-driven canvas that composes and updates interactive, source-grounded views. Compare agent-selected React components, A2UI and isolated custom generation, then evaluate visual quality, mobile accessibility, multi-turn state and model reliability. See the [research and examples](docs/research/2026-12-01-generative-ui-ux.md).
 - [ ] **Adaptive dashboards.** Let the model select verified profile records and update a single interactive timeline or comparison in response to follow-up questions.
-- [ ] **Organic glass motion.** Make the glass form bend, twist and swirl on its own. Test touch devices, reduced motion and performance.
+- [x] **Organic glass motion.** A travelling swell and smaller surface ripples drive an original refractive loop. See the [rendering research and source](docs/research/2026-12-11-water-motion.md). Physical-phone performance remains open below.
 - [ ] **Language and voice.** Check language switching and mixed-language follow-ups. Validate microphone capture and spoken replies on physical phones, including Safari.
 
 ### Comparing listed skills, 11 December 2026
@@ -97,7 +97,7 @@ Sources, approach and access limits: [Spanish/English research](docs/research/20
 ## Liquid visual refinement
 
 - [x] Replace the opening silver sideways-S with the liquid glass sculpture.
-- [ ] Make the glass itself bend, twist and swirl, including on touch devices. Prototype a short rendered loop and a lightweight procedural deformation. Compare their mobile performance before choosing one.
+- [x] Replace the image warp with a loop rendered from moving 3D water geometry. Deliver a smaller encode on phones and a matching still when motion is disabled.
 - [ ] Make visual reactions meaningful to listening, preparing an answer and speaking, without claiming the animation measures real microphone levels unless it actually does.
 - [ ] Keep content calm and readable. Preserve the simple conversation layout rather than surrounding it with decorative panels or a dashboard.
 - [ ] Evaluate the effect on physical phones, including Safari, touch input and battery/GPU cost. Keep offscreen pausing, a manual pause control, reduced-motion support and a lightweight fallback.

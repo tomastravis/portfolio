@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, PointerEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { CanonicalIntent } from "./assistant";
@@ -46,7 +46,10 @@ function GlassSculpture({ active, paused, compact }: { active: boolean; paused: 
       } else if (paused || !visible || document.hidden) {
         player.pause();
       } else {
-        if (!player.hasAttribute("src")) player.src = "/glass-current.mp4";
+        if (!player.hasAttribute("src")) {
+          player.src = window.matchMedia("(max-width: 760px)").matches
+            ? "/water-current-mobile.mp4" : "/water-current.mp4";
+        }
         void player.play().catch(() => { /* Keep the still artwork if autoplay is unavailable. */ });
       }
     }
@@ -62,39 +65,15 @@ function GlassSculpture({ active, paused, compact }: { active: boolean; paused: 
     };
   }, [paused]);
 
-  function followPointer(event: PointerEvent<HTMLDivElement>) {
-    if (paused || event.pointerType !== "mouse") return;
-    const sculpture = event.currentTarget;
-    const bounds = sculpture.getBoundingClientRect();
-    const x = (event.clientX - bounds.left) / bounds.width - 0.5;
-    const y = (event.clientY - bounds.top) / bounds.height - 0.5;
-    sculpture.style.setProperty("--glass-x", `${x * 28}px`);
-    sculpture.style.setProperty("--glass-y", `${y * 25}px`);
-    sculpture.style.setProperty("--glass-turn", `${x * 8}deg`);
-  }
-
-  function settle(event: PointerEvent<HTMLDivElement>) {
-    const { style } = event.currentTarget;
-    style.removeProperty("--glass-x");
-    style.removeProperty("--glass-y");
-    style.removeProperty("--glass-turn");
-  }
-
   return (
-    <div
-      className="glass-sculpture"
-      data-active={active}
-      aria-hidden="true"
-      onPointerMove={compact ? undefined : followPointer}
-      onPointerLeave={compact ? undefined : settle}
-    >
+    <div className="glass-sculpture" data-active={active} aria-hidden="true">
       <Image
         className="glass-art"
-        src="/liquid-glass.webp"
-        width={1448}
-        height={1086}
+        src="/water-current.webp"
+        width={896}
+        height={672}
         alt=""
-        sizes="(min-width: 1400px) 890px, (min-width: 761px) 65vw, (min-width: 530px) 490px, 100vw"
+        sizes={compact ? "110px" : "(min-width: 1400px) 890px, (min-width: 761px) 65vw, (min-width: 530px) 490px, 100vw"}
         fetchPriority="high"
         loading="eager"
         draggable={false}
