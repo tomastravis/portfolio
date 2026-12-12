@@ -4,12 +4,16 @@ The first conversation canvas is a starting point. The next iteration should fee
 
 ## Current implementation and open issues
 
-- [ ] **AI availability and capacity.** Cloudflare Workers AI passed the five-turn hosting trial and the mobile-width chat check. Verify the provider on the public Vercel URL after setting its two server-side environment variables, then measure response times and daily usage with real traffic.
+- [x] **Production AI.** English and Spanish questions on the public Vercel site returned Cloudflare-generated answers and profile-backed views. [Hosting trial](docs/research/2026-12-03-conversation-hosting-trial.md)
+- [ ] **Capacity and latency.** Measure daily usage and typical and slow reply times under real visitor traffic.
 - [x] **Quota-exhaustion contact (local implementation).** When the model quota is exhausted, show a creative, friendly message in English or Spanish inviting the visitor to continue the conversation by emailing Tomas. Include a contact link addressed to the profile email with a prefilled subject and message explaining that the model quota has run out and asking Tomas to add quota or capacity. The visitor reviews and sends the email. Keep quota exhaustion distinct from other connection failures.
 - [ ] **Profile accuracy.** The model has incorrectly attributed the NTT DATA internship to Universidad Loyola. Improve grounding and evaluate answers against the verified profile, including missing details and role associations.
 - [ ] **Conversation quality and variation.** Evaluate the new sassy personality and repeated questions in both languages on the hosted model. Prevent exact repeats within recent history while keeping a useful retry path if generation fails.
-- [ ] **Generative UI and UX research.** Prototype a conversation-driven canvas that composes and updates interactive, source-grounded views. Compare agent-selected React components, A2UI and isolated custom generation, then evaluate visual quality, mobile accessibility, multi-turn state and model reliability. See the [research and examples](docs/research/2026-12-01-generative-ui-ux.md).
-- [ ] **Adaptive dashboards.** Let the model select verified profile records and update a single interactive timeline or comparison in response to follow-up questions.
+- [x] **Generative UI research.** Compared component selection, declarative UI and custom generated artifacts. Built and tested the first career canvas. [Research and examples](docs/research/2026-12-01-generative-ui-ux.md)
+- [x] **Adaptive career dashboard.** The model selects verified roles for a timeline or comparison. Visitors can filter the same view by tapping a role or asking a follow-up.
+- [ ] **Next chat visualization — an interactive map of skills and work.** Give the chat the glass sculpture’s visual finish. Start with “Where did Tomás use Kubernetes?” Show Kubernetes and the NTT DATA internship as two labeled points. A brief glint travels along the line between them. Tapping the role reveals the profile entry about validating deployments. On “What about PySpark?”, update the same map to show PySpark as a listed skill with no documented role link.
+  - Let the model select skill and role IDs. Draw a connection only when a profile entry supports it. Keep greetings and unrelated replies conversational.
+  - Check a five-turn conversation in English and Spanish, including a manual selection followed by a filter. Preserve the selection while it applies. At phone width, all labels and evidence must be readable by touch or keyboard. With reduced motion or the visual paused, show the same relationships immediately.
 - [x] **Organic glass motion.** A travelling swell and smaller surface ripples drive an original refractive loop. See the [rendering research and source](docs/research/2026-12-11-water-motion.md). Physical-phone performance remains open below.
 - [ ] **Language and voice.** Check language switching and mixed-language follow-ups. Validate microphone capture and spoken replies on physical phones, including Safari.
 
@@ -31,17 +35,17 @@ A visitor saw a service error after tapping “What technologies does he use?”
 
 - **Free hosting trial, 3 December 2026.** Compare Cloudflare Workers AI on its free plan with self-hosting the quantized Qwen3.5-2B model on an Oracle Always Free Ampere A1 VM. Keep the public Vercel URL. Cloudflare's hosted Qwen3.8-27B uses 40,909 neurons per million input tokens and 290,909 per million output tokens. At 1,000 input and 150 billed output tokens, the shared daily allocation of 10,000 neurons covers about 118 single-call replies. Measure actual tokens, latency, profile accuracy in both languages and dashboard selections across a five-turn conversation. For the VM, verify regional availability and measure CPU latency under concurrent visitors. [Cloudflare pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) · [Oracle free compute](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm) See the [five-turn model trial and CPU baseline](docs/research/2026-12-03-conversation-hosting-trial.md).
 
-- The local career map, overlap chart, bilingual quota draft and standalone glass motion are implemented. The website and Space updates need publishing and a joint end-to-end check.
+- The public portfolio includes the career map, overlap chart, bilingual quota contact action and rendered water loop. Cloudflare serves production chat. The Hugging Face Space remains an alternate deployment configuration.
 - Repeat the NTT/Loyola comparison, AI-only filter, manual internship selection, Spanish employer question and “¿Y qué hacía allí?” on the deployed model. Check employer, dates and duties at each turn, including implied tool-to-task links. Verify a “who are you?” reply identifies the AI guide.
 - Capture accepted-job wait time, final response time and outcome on both a warm and a cold Space. Keep quota exhaustion, busy GPU, application rate limit and timeout distinct. A 48-second application deadline can hide a longer upstream wait.
 - Check autoplay, pause/resume, scroll out of view, reduced motion, actual dictation and spoken playback on a physical iPhone. Browser-engine emulation covers layout and controls. Battery impact needs hardware.
-- The next canvas extension is a technology-to-evidence explorer. Choose two verified technology identifiers, preserve the visitor’s selected role through a follow-up, and show when the profile supplies no role association. Measure relevance across five turns before adding a broader generation framework.
+- Use the skill-and-work map acceptance checks above for the next canvas extension.
 
 The sections below preserve earlier implementation checklists and research notes. Some completed checks describe the previous conversation design.
 
 ## Current focus: natural conversation
 
-Work on one improvement at a time, validate it carefully, and finish it before moving to the next queued feature. The greeting/introduction, initial scope/personality and initial English/Spanish passes are complete. Physical-phone voice validation and the liquid visual remain follow-up tasks.
+Work on one improvement at a time, validate it carefully, and finish it before moving to the next queued feature. The greeting/introduction, initial scope/personality and initial English/Spanish passes are complete. Physical-phone voice and motion-performance checks remain open.
 
 - [x] Handle greetings and casual openings such as "hey" and "what's up" with short, natural replies, without missing-evidence disclaimers or unnecessary UI panels.
 - [x] Recognise "who is Tomas?" and common introductory paraphrases, and answer from the verified profile instead of showing a generic clarification.
@@ -73,7 +77,7 @@ Sources, approach and access limits: [Spanish/English research](docs/research/20
 
 ## Next: conversational intelligence
 
-- [ ] Run a real open-weight model for English and Spanish conversation. Send a bounded conversation history and verified profile evidence, and compare warm replies with a cold start on the chosen host. See the [hosting and generative UI research](docs/research/2026-11-27-open-model-and-generative-ui.md).
+- [x] Run a real open-weight model for English and Spanish conversation with bounded conversation history and verified profile evidence. Cold and warm latency measurements remain open above. See the [hosting and generative UI research](docs/research/2026-11-27-open-model-and-generative-ui.md).
 - [ ] Verify the language selector applies to future turns and test it with typos, mixed-language follow-ups, and language changes mid-conversation. The short Spanish greeting `hol` has a local regression test.
 - [x] Recognise named technologies and aliases, including Spark/PySpark. Replaced the broad-keyword-only route and inconsistent model-routing path with profile-derived matching and optional narration.
 - [x] Cover "is he good with spark?" with a regression case. Surface PySpark, explain missing proficiency evidence, and avoid inventing a linked role or achievement.
@@ -86,7 +90,7 @@ Sources, approach and access limits: [Spanish/English research](docs/research/20
 
 - [x] Compose question-specific technology details, side-by-side comparisons, focused research, timelines, expandable role evidence and contact actions.
 - [x] Assemble each turn from a constrained component vocabulary. The initial implementation chooses views from resolved questions and profile evidence; it does not execute arbitrary model-generated UI.
-- [x] Let the Space choose a career timeline or comparison, validate its role identifiers and update one dashboard through filters and follow-ups. The hosted release check is tracked above.
+- [x] Let the hosted model choose a career timeline or comparison, validate its role identifiers and update one dashboard through filters and follow-ups.
 - [x] Define a versioned typed contract for answers, evidence, supported views and follow-ups. Validate optional model narration separately; rebuild UI from trusted profile data.
 - [x] Use role dates for the overlap chart. Never invent metrics, skill percentages, achievements or project details to populate visuals.
 - [x] Acknowledge questions immediately, progressively deliver profile-backed evidence and optional narration, and support cancellation/retry without duplicate turns.
