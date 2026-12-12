@@ -47,10 +47,13 @@ export function SkillMap({ records, focus, language, disabled, select, explore }
       <div className="atlas-origin"><span>{es ? "Tecnología" : "Technology"}</span><h3>{skill.name}</h3></div>
       <div className="atlas-optics" ref={optics} aria-hidden="true" key={skill.name}><i /></div>
       <div className="atlas-destination">
-        <span className="atlas-caption">{roles.length ? (es ? "Experiencia vinculada" : "Linked experience") : (es ? "Registro del perfil" : "Profile entry")}</span>
+        <span className="atlas-caption">{roles.length ? (es ? "Dónde la usó" : "Where he used it") : (es ? "Registro del perfil" : "Profile entry")}</span>
         {roles.length ? roles.map(role => <button type="button" className="atlas-role" disabled={disabled} key={role.id}
           aria-expanded={focus.role === role.role} aria-controls={detailId} onClick={() => select({ skill: skill.name, role: focus.role === role.role ? null : role.role })}>
-          <span><strong>{role.company}</strong><small lang="en">{role.role}</small></span><b aria-hidden="true">{open?.id === role.id ? "−" : "+"}</b>
+          <strong>{role.company}</strong><small lang="en">{role.role}</small>
+          <span className="atlas-toggle">{open?.id === role.id
+            ? (es ? "Ocultar detalles" : "Hide role details")
+            : (es ? "Ver detalles" : "Show role details")}</span>
         </button>) : <p>{es ? "Figura entre sus habilidades. El perfil no indica un puesto concreto." : "Listed as a skill. The profile gives no specific role."}</p>}
       </div>
     </div>
