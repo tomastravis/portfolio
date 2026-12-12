@@ -11,9 +11,7 @@ The first conversation canvas is a starting point. The next iteration should fee
 - [ ] **Conversation quality and variation.** Evaluate the new sassy personality and repeated questions in both languages on the hosted model. Prevent exact repeats within recent history while keeping a useful retry path if generation fails.
 - [x] **Generative UI research.** Compared component selection, declarative UI and custom generated artifacts. Built and tested the first career canvas. [Research and examples](docs/research/2026-12-01-generative-ui-ux.md)
 - [x] **Adaptive career dashboard.** The model selects verified roles for a timeline or comparison. Visitors can filter the same view by tapping a role or asking a follow-up.
-- [ ] **Next chat visualization — an interactive map of skills and work.** Give the chat the glass sculpture’s visual finish. Start with “Where did Tomás use Kubernetes?” Show Kubernetes and the NTT DATA internship as two labeled points. A brief glint travels along the line between them. Tapping the role reveals the profile entry about validating deployments. On “What about PySpark?”, update the same map to show PySpark as a listed skill with no documented role link.
-  - Let the model select skill and role IDs. Draw a connection only when a profile entry supports it. Keep greetings and unrelated replies conversational.
-  - Check a five-turn conversation in English and Spanish, including a manual selection followed by a filter. Preserve the selection while it applies. At phone width, all labels and evidence must be readable by touch or keyboard. With reduced motion or the visual paused, show the same relationships immediately.
+- [x] **Interactive skill map inside the chat.** “Explore a skill” opens Kubernetes and the NTT DATA internship. Tap the employer for the dated deployment-validation entry or its timeline. Comparing tools adds a selector. PySpark has a separate lens and its programming-list source. A visitor’s selection travels with the next question. [Design comparison and validation](docs/research/2026-12-12-skill-map.md)
 - [x] **Organic glass motion.** A travelling swell and smaller surface ripples drive an original refractive loop. See the [rendering research and source](docs/research/2026-12-11-water-motion.md). Physical-phone performance remains open below.
 - [ ] **Language and voice.** Check language switching and mixed-language follow-ups. Validate microphone capture and spoken replies on physical phones, including Safari.
 
@@ -39,7 +37,7 @@ A visitor saw a service error after tapping “What technologies does he use?”
 - Repeat the NTT/Loyola comparison, AI-only filter, manual internship selection, Spanish employer question and “¿Y qué hacía allí?” on the deployed model. Check employer, dates and duties at each turn, including implied tool-to-task links. Verify a “who are you?” reply identifies the AI guide.
 - Capture accepted-job wait time, final response time and outcome on both a warm and a cold Space. Keep quota exhaustion, busy GPU, application rate limit and timeout distinct. A 48-second application deadline can hide a longer upstream wait.
 - Check autoplay, pause/resume, scroll out of view, reduced motion, actual dictation and spoken playback on a physical iPhone. Browser-engine emulation covers layout and controls. Battery impact needs hardware.
-- Use the skill-and-work map acceptance checks above for the next canvas extension.
+- When extending the skill map, repeat the bilingual five-turn check: open the internship evidence, compare Kubernetes and PySpark, select PySpark and ask where he used it, filter back to Kubernetes, then change to an unrelated topic.
 
 The sections below preserve earlier implementation checklists and research notes. Some completed checks describe the previous conversation design.
 

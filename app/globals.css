@@ -637,3 +637,83 @@ summary { min-height: 44px; padding-block: 12px; cursor: pointer; color: var(--a
   transform: rotate(45deg);
 }
 .career-records details[open] > summary::before { transform: rotate(135deg); }
+
+/* The strand is an optical representation of a verified skill-to-role link. */
+.skill-atlas {
+  --atlas-line: #8bd1bb36;
+  --atlas-ink: #e8f4ec;
+  color: var(--atlas-ink);
+  overflow: hidden;
+  isolation: isolate;
+  margin-block: 22px 10px;
+  border: 1px solid var(--atlas-line);
+  border-radius: 20px;
+  background: #0c211f;
+  box-shadow: inset 0 1px 0 #e3fff014;
+}
+.atlas-bar, .atlas-source { padding: 12px clamp(14px, 4%, 25px); }
+.atlas-bar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+  border-bottom: 1px solid var(--atlas-line); color: #d3eee2; font-size: .82rem;
+}
+.atlas-symbol { font-size: 24px; line-height: .8; color: #a4ead2; }
+.atlas-category { margin-inline-start: auto; font-size: .72rem; color: #a3c4b8; }
+.atlas-field {
+  position: relative; display: grid; align-content: start; padding: 22px clamp(14px, 4%, 25px) 18px;
+  background: radial-gradient(ellipse at 29% 56%, #20524c88, transparent 62%),
+              radial-gradient(ellipse at 91% 0%, #4560414a, transparent 64%), #0b201f;
+}
+.atlas-field::before {
+  content: ""; pointer-events: none; position: absolute; inset: 0;
+  background: radial-gradient(circle, #c0fad038 .7px, transparent .9px) 2px 2px/17px 17px;
+  mask-image: linear-gradient(160deg, transparent, black 44%, transparent 88%);
+}
+.atlas-origin, .atlas-optics, .atlas-destination { position: relative; }
+.atlas-origin { padding-left: 4%; }
+.atlas-caption, .atlas-origin > span, .atlas-detail > span, .atlas-source {
+  color: #aac6ba; font-size: .72rem; letter-spacing: .035em;
+}
+.atlas-origin h3 {
+  margin: 3px 0 0; color: #edf9f1; font: 480 clamp(1.7rem, 5vw, 2.55rem)/1.08 var(--font-geist-sans), sans-serif;
+  letter-spacing: -.055em; overflow-wrap: anywhere;
+}
+.atlas-optics {
+  width: 100%; aspect-ratio: 4; margin-block: -2px -3px;
+  background: url("/skill-strand.webp") center / 100% auto no-repeat; mix-blend-mode: screen;
+}
+.atlas-optics[data-visible="true"] i {
+  position: absolute; inset: 0; background: inherit;
+  filter: brightness(2.4); mask-image: linear-gradient(108deg, transparent 43%, white 50%, transparent 57%);
+  mask-size: 300% 100%; animation: atlas-glint 1250ms ease-in-out 1 both;
+}
+@keyframes atlas-glint { from { mask-position: 100% center; } to { mask-position: 0% center; } }
+.atlas-field[data-linked="false"] .atlas-optics {
+  background: url("/skill-lens.webp") 2% center / auto 100% no-repeat;
+  margin-block: 5px;
+}
+.atlas-destination { justify-self: end; width: fit-content; max-width: 100%; padding-right: 3%; }
+.atlas-destination > .atlas-caption { display: block; margin-bottom: 2px; }
+.atlas-role {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  text-align: start; min-height: 48px; color: var(--atlas-ink); padding: 4px 2px; background: transparent; border: 0;
+}
+.atlas-role strong, .atlas-role small { display: block; }
+.atlas-role strong { font-weight: 530; font-size: 1.07rem; }
+.atlas-role small { color: #c0d7cc; font-size: .79rem; }
+.atlas-role b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1px solid #89cdb070; color: #b6f8de; font-size: 17px; font-weight: 450; }
+.atlas-role:hover b, .atlas-role[aria-expanded="true"] b { background: #245247; border-color: #9adebd; }
+.atlas-field[data-linked="false"] .atlas-destination { justify-self: start; padding-left: 4%; }
+.atlas-destination p { color: #d9e8dd; font-size: .89rem; margin: 4px 0 0; }
+.atlas-source { border-top: 1px solid var(--atlas-line); font-size: .68rem; }
+.atlas-detail { padding: 16px clamp(14px, 4%, 25px); border-top: 1px solid var(--atlas-line); }
+.atlas-detail blockquote { margin: 9px 0; padding-inline-start: 14px; border-inline-start: 2px solid #89d3b7; font-size: 1rem; line-height: 1.55; }
+.atlas-switch { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 14px; border-bottom: 1px solid var(--atlas-line); }
+.atlas-switch button { flex: 1 1 100px; color: #deeee4; border: 1px solid #577f705e; border-radius: 10px; text-align: start; padding: 7px 12px; min-height: 44px; background: transparent; }
+.atlas-switch small { display: block; color: #adc9b9; font-size: .68rem; }
+.atlas-switch [aria-pressed="true"] { border-color: #94d6bd; background: #25443a; }
+.motion-paused .atlas-optics i { display: none; }
+@media (prefers-reduced-motion: reduce) { .atlas-optics i { display: none; } }
+@media (max-width: 480px) {
+  .skill-atlas { margin-inline: -7px; border-radius: 15px; }
+  .atlas-optics { margin-block: 8px; }
+}

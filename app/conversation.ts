@@ -1,6 +1,6 @@
 import { CanonicalIntent, resolveCanonicalIntent } from "./assistant";
 import { profile } from "./profile";
-import { explicitLanguage, Language, languageFor, normaliseText, toRoutingEnglish } from "./i18n";
+import { explicitLanguage, Language, languageFor, normaliseText, toRoutingEnglish, translatedQuestion } from "./i18n";
 import { spanishReply } from "./replies.es";
 
 export type TechnologyFact = { name: string; category: string; source: string; evidence: { role: string; company: string; dates: string; detail: string }[] };
@@ -31,15 +31,32 @@ function mentions(text: string, term: string) {
   return new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`, "i").test(text);
 }
 
-function technologiesIn(question: string): TechnologyFact[] {
-  return profile.skills.flatMap(group => group.items.filter(name =>
-    (aliases[name] ?? [name]).some(alias => mentions(question, alias)),
-  ).map(name => ({
-    name, category: group.category, source: `Profile / Skills / ${group.category}`,
-    evidence: profile.experience.flatMap(role => role.highlights.filter(detail =>
-      (aliases[name] ?? [name]).some(alias => mentions(detail, alias)),
-    ).map(detail => ({ role: role.role, company: role.company, dates: `${role.start} — ${role.end}`, detail }))),
-  })));
+export const skillFacts: TechnologyFact[] = profile.skills.flatMap(group => group.items.map(name => ({
+  name, category: group.category, source: `Profile / Skills / ${group.category}`,
+  evidence: profile.experience.flatMap(role => role.highlights.filter(detail =>
+    (aliases[name] ?? [name]).some(alias => mentions(detail, alias)),
+  ).map(detail => ({ role: role.role, company: role.company, dates: `${role.start} — ${role.end}`, detail }))),
+})));
+
+export function technologiesIn(question: string): TechnologyFact[] {
+  return skillFacts.filter(({ name }) => (aliases[name] ?? [name]).some(alias => mentions(question, alias)));
+}
+
+export function readSkills(value: unknown): TechnologyFact[] {
+  if (!Array.isArray(value) || value.length > skillFacts.length) return [];
+  return skillFacts.filter(skill => value.includes(skill.name));
+}
+
+export type SkillFocus = { skill: string; role: string | null };
+
+export function readSkillFocus(value: unknown): (SkillFocus & { skills: string[] }) | undefined {
+  if (!value || typeof value !== "object") return;
+  const { skill, role, skills } = value as Partial<SkillFocus & { skills: unknown }>;
+  const record = skillFacts.find(item => item.name === skill);
+  if (!record) return;
+  const names = readSkills(skills).map(item => item.name);
+  return { skill: record.name, skills: names.includes(record.name) ? names : [record.name],
+    role: role && record.evidence.some(item => item.role === role) ? role : null };
 }
 
 export function readHistory(value: unknown): string[] {
@@ -162,6 +179,15 @@ function compareSkillsQuestion(first: string, second: string) {
   return `What does Tomás’s profile say about ${first} and ${second}?`;
 }
 
+function skillFollowups(records: TechnologyFact[], usageAnswered: boolean) {
+  if (records.length > 1) return ["Show me his experience", "What other technologies does he list?"];
+  const name = records[0].name;
+  const other = name === "Python" || name === "Kubernetes" ? "PySpark" : "Python";
+  const questions = [compareSkillsQuestion(name, other), "Show me his experience"];
+  if (!usageAnswered) questions.unshift(`Where did he use ${name}?`);
+  return questions;
+}
+
 function resolveEnglishConversation(question: string, history: string[] = []): EnglishReply {
   const clean = question.trim().slice(0, 240);
   const boundary = scopeReply(clean, history);
@@ -204,7 +230,7 @@ function resolveEnglishConversation(question: string, history: string[] = []): E
     if (!comparison && !usage && !proficiency) answer += " You can explore the recorded evidence below, or ask where he used it.";
     return { version: 1, intent: "skills", title: comparison ? "The evidence, side by side" : `A closer look at ${names}`, answer,
       view: { type: comparison ? "comparison" : "technology", technologies },
-      followups: comparison ? ["Show me his experience", "What other technologies does he list?"] : [`Where did he use ${names}?`, compareSkillsQuestion(names, names === "Python" ? "PySpark" : "Python"), "Show me his experience"],
+      followups: skillFollowups(technologies, usage),
       suggestContact: (usage || proficiency) && !linked.length };
   }
 
@@ -252,8 +278,19 @@ const evidenceQuestions = {
   languages: "What languages does he speak?",
 } as const;
 
-export function selectEvidence(plan: ConversationReply, choice: unknown): ConversationReply {
+export function selectEvidence(plan: ConversationReply, choice: unknown, skills?: unknown): ConversationReply {
   if (choice === "none") return { ...plan, view: { type: "conversation", kind: "casual" }, suggestContact: false };
+  if (choice === "technology") {
+    const records = readSkills(skills);
+    if (records.length) {
+      const current = plan.view.type === "technology" || plan.view.type === "comparison" ? plan.view.technologies : [];
+      if (current.length === records.length && current.every((item, index) => item.name === records[index].name)) return plan;
+      const followups = skillFollowups(records, true);
+      return { ...plan, intent: "skills", suggestContact: false,
+        view: { type: records.length > 1 ? "comparison" : "technology", technologies: records },
+        followups: plan.language === "es" ? followups.map(translatedQuestion) : followups };
+    }
+  }
   if (plan.view.type === "technology" || plan.view.type === "comparison") return plan;
   if (choice === "technology") choice = "skills";
   if (typeof choice !== "string" || !Object.hasOwn(evidenceQuestions, choice)) return plan;

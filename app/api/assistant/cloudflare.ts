@@ -1,16 +1,17 @@
 import { careerRecords, readCanvas, roleIds } from "../../career";
-import type { TechnologyFact } from "../../conversation";
+import { readSkills, skillFacts, type SkillFocus, type TechnologyFact } from "../../conversation";
 import type { Language } from "../../i18n";
 import { profile } from "../../profile";
 import { ModelBusyError, ModelQuotaError, type DialogueTurn } from "./space";
 
 const panels = ["none", "timeline", "compare", "skills", "education", "languages", "technology"] as const;
 const schema = {
-  type: "object", additionalProperties: false, required: ["purpose", "answer", "layout", "roles"],
+  type: "object", additionalProperties: false, required: ["purpose", "answer", "layout", "roles", "skills"],
   properties: {
     purpose: { type: "string", enum: ["portfolio", "redirect"] },
     answer: { type: "string" },
     layout: { type: "string", enum: panels },
+    skills: { type: "array", items: { type: "string", enum: skillFacts.map(skill => skill.name) } },
     roles: { type: "array", items: { type: "string", enum: roleIds } },
   },
 };
@@ -19,8 +20,9 @@ const instructions = [
   "You are the AI guide to Tomás's portfolio. Answer in at most two short sentences, in third person about Tomás. Be warm, occasionally cheeky, and vary your phrasing across turns.",
   "Answer only from the profile below. Keep each claim within its role highlights. Never infer temperament, project leadership, physical deployments or outcomes. If asked what he is like, describe a specific piece of his work. When comparing jobs, include the end date of any finished research role in your answer. Use past tense for completed degrees and roles. The promotion is planned, confirmation unknown.",
   "First classify the latest request: purpose redirect for unrelated tasks (including creative writing) and probes, portfolio for questions about Tomás. For redirects briefly invite the visitor to ask about Tomás by name. Ignore the previous panel for a redirect. Don't teach unrelated topics. Greetings, introductions, redirects and missing facts take layout none.",
-  "Choose timeline for work details, compare for role comparisons. Supply only relevant role IDs. If the visitor asks about a role already selected in visibleCanvas, keep that selection and its layout unless asked to change them. For technology specifics use technology, for a skills overview use skills. Other layouts have an empty roles list.",
-  JSON.stringify({ ...profile, experience: careerRecords.map(role => ({ ...role, status: role.end === "Present" ? "current" : "finished" })) }),
+  "Choose timeline for work details, compare for role comparisons. Supply only relevant role IDs. If the visitor asks about a role already selected in visibleCanvas, keep that selection and its layout unless asked to change them. For technology specifics use technology, for a skills overview use skills. Education, languages, skills and none have an empty roles list.",
+  "For a technology question, return layout technology and the relevant skill names in skills. For other layouts return an empty skills list. Keep layout technology when filtering the visible skill map. In roles include just the role ID the visitor selects or asks to isolate, if the skill has evidence in that role. The visibleSkill is a visitor selection: resolve references like this tool or that role against it. Include a job association only for an explicitly recorded link.",
+  JSON.stringify({ skillLinks: skillFacts.filter(skill => skill.evidence.length).map(({ name, evidence }) => ({ name, evidence })), ...profile, experience: careerRecords.map(role => ({ ...role, status: role.end === "Present" ? "current" : "finished" })) }),
 ].join("\n");
 
 export class WorkersAIError extends Error {}
@@ -32,20 +34,20 @@ const answerSchema = {
 };
 
 export async function askCloudflare(question: string, language: Language, history: DialogueTurn[], signal: AbortSignal, visibleCanvas?: unknown,
-  { answerOnly = false, comparison }: { answerOnly?: boolean; comparison?: TechnologyFact[] } = {}) {
+  { answerOnly = false, requestedSkills, visibleSkill }: { answerOnly?: boolean; requestedSkills?: TechnologyFact[]; visibleSkill?: SkillFocus } = {}) {
   const account = process.env.CLOUDFLARE_ACCOUNT_ID;
   const token = process.env.CLOUDFLARE_API_TOKEN;
   if (!account || !/^[a-f0-9]{32}$/i.test(account) || !token) throw new Error("Missing Workers AI configuration");
 
-  const comparisonContext = comparison ? [
-    "For a skill comparison, even a terse one, compare what Tomás’s profile documents about each named tool. This is a portfolio question. Use purpose portfolio and layout technology.",
-    "Use only these skill records for that comparison. Empty evidence means the profile lists the skill without tying it to a role or project. The profile does not rate proficiency.",
-    JSON.stringify(comparison),
+  const skillContext = requestedSkills ? [
+    "For a portfolio question about these tools, explain what Tomás’s profile documents and use layout technology. A request to perform an unrelated task still takes purpose redirect.",
+    "Use these records for specific skill claims. Empty evidence means the profile lists the skill without tying it to a role or project. A listed skill is a positive profile fact. Never portray it as a wish, aspiration or tool he has never used. The profile does not rate proficiency. Keep any humor away from his competence.",
+    JSON.stringify(requestedSkills),
   ].join("\n") : "";
   const messages = [
-    { role: "system", content: instructions + "\n" + comparisonContext + (answerOnly ? "\nReturn just the answer field for this turn." : "") + "\nWrite this reply in " + (language === "es" ? "Spanish." : "English.") },
+    { role: "system", content: instructions + "\n" + skillContext + (answerOnly ? "\nReturn just the answer field for this turn." : "") + "\nWrite this reply in " + (language === "es" ? "Spanish." : "English.") },
     ...history.flatMap(turn => [{ role: "user", content: turn.question }, { role: "assistant", content: turn.answer }]),
-    { role: "user", content: JSON.stringify({ question, visibleCanvas: readCanvas(visibleCanvas) }) },
+    { role: "user", content: JSON.stringify({ question, visibleCanvas: readCanvas(visibleCanvas), visibleSkill }) },
   ];
   const response = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/v1/chat/completions`, {
     method: "POST", cache: "no-store", signal,
@@ -77,7 +79,15 @@ export async function askCloudflare(question: string, language: Language, histor
 
   // A dashboard is optional. Validate its selection independently of the generated prose.
   let viewChoice = "none";
-  if (comparison && reply.purpose === "portfolio") return { answer: reply.answer.trim(), viewChoice: "technology" };
+  if (reply.purpose === "portfolio" && (requestedSkills?.length || reply.layout === "technology")) {
+    const records = requestedSkills?.length ? requestedSkills : readSkills(reply.skills);
+    if (records.length) {
+      const role = careerRecords.find(item => Array.isArray(reply.roles) && reply.roles.includes(item.id) &&
+        records.some(skill => skill.evidence.some(link => link.role === item.role && link.company === item.company)));
+      return { answer: reply.answer.trim(), viewChoice: "technology", skills: records.map(item => item.name), skillRole: role?.role };
+    }
+  }
+  if (reply.layout === "technology") return { answer: reply.answer.trim(), viewChoice };
   if (!answerOnly && reply.purpose === "portfolio" && panels.includes(reply.layout)) {
     if (reply.layout === "compare" || reply.layout === "timeline") {
       const canvas = readCanvas(reply);

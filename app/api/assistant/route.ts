@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readHistory, resolveConversation } from "../../conversation";
+import { readHistory, readSkillFocus, readSkills, resolveConversation, technologiesIn } from "../../conversation";
 import { ui } from "../../i18n";
 
 import { askCloudflare, RetryableWorkersAIError, WorkersAIError } from "./cloudflare";
@@ -38,9 +38,14 @@ export async function POST(request: Request) {
         try {
           const dialogue = readDialogue(body.dialogue);
           const cloudflare = Boolean(process.env.CLOUDFLARE_ACCOUNT_ID || process.env.CLOUDFLARE_API_TOKEN);
+          const visibleSkill = readSkillFocus(body.visibleSkill);
+          const plannedSkills = reply.view.type === "comparison" || reply.view.type === "technology"
+            ? reply.view.technologies : undefined;
+          const requestedSkills = plannedSkills && visibleSkill && !technologiesIn(question).length
+            ? readSkills([visibleSkill.skill]) : plannedSkills;
           const generate = (answerOnly = false) => cloudflare
             ? askCloudflare(question, reply.language, dialogue, upstream.signal, body.canvas, {
-              answerOnly, comparison: reply.view.type === "comparison" ? reply.view.technologies : undefined,
+              answerOnly, requestedSkills, visibleSkill,
             })
             : askSpace(question, reply.language, dialogue, upstream.signal, body.canvas, () => emit({ type: "queued" }));
           let generated = await generate().catch(error => {
@@ -54,7 +59,7 @@ export async function POST(request: Request) {
             generated = await generate(generated === null);
             if (previousAnswers.has(generated.answer.trim().toLocaleLowerCase())) throw new Error("Repeated answer");
           }
-          emit({ type: "done", language: reply.language, answer: generated.answer, intent: reply.intent, mode: "assistant", provider: cloudflare ? "cloudflare" : "space", viewChoice: generated.viewChoice });
+          emit({ type: "done", language: reply.language, answer: generated.answer, intent: reply.intent, mode: "assistant", provider: cloudflare ? "cloudflare" : "space", viewChoice: generated.viewChoice, skills: "skills" in generated ? generated.skills : undefined, skillRole: "skillRole" in generated ? generated.skillRole : undefined });
         } catch (error) {
           const code = error instanceof ModelQuotaError ? "quota" : error instanceof ModelBusyError ? "busy" : upstream.signal.aborted ? "timeout" : "unavailable";
           console.error("Portfolio model request failed", upstream.signal.aborted ? "timeout_or_cancelled" : error instanceof WorkersAIError ? error.message : code);

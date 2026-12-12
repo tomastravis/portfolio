@@ -5,6 +5,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <embree4/rtcore.h>
 #include <vector>
 
@@ -38,6 +39,18 @@ Vec surface(float u, float v, float t) {
     float radial = (swell * 1.18f + wave) * cosf(v), depth = (swell * .79f + wave) * sinf(v);
     float r = radius + radial * cosf(twist) - depth * sinf(twist);
     return rotate({r * cosf(u), r * sinf(u), z + radial * sinf(twist) + depth * cosf(twist)});
+}
+
+// Two tips joined by a pulled thread of water. Its cross-section narrows in the
+// middle. The unlinked skill uses a separate, compact lens with no outgoing edge.
+Vec skillGlass(float u, float v, bool linked) {
+    float x = cosf(u), y = sinf(u);
+    float thickness = linked ? .042f + .135f * powf(x, 8) : .24f;
+    float radius = thickness * (1 + .14f * sinf(3*v + 2*u) + .05f*cosf(4*u-v));
+    float sweep = linked ? .13f * sinf(pi*x) : .07f*x;
+    return {(linked ? 1.70f : .31f)*x + radius*cosf(v)*x,
+            sweep + (linked ? .055f : .15f)*y + radius*sinf(v),
+            .19f*y + radius*cosf(v)*y};
 }
 
 struct Card {
@@ -118,10 +131,11 @@ struct Water {
         rtcReleaseScene(scene);
         rtcReleaseDevice(device);
     }
-    void update(float t) {
+    void update(float t, const char *shape) {
         for (int a = 0; a < rings; a++)
             for (int b = 0; b < sides; b++)
-                positions[idx(a, b)] = surface(tau * a / rings, tau * b / sides, t);
+                positions[idx(a, b)] = shape ? skillGlass(tau * a / rings, tau * b / sides, std::strcmp(shape, "strand") == 0)
+                                              : surface(tau * a / rings, tau * b / sides, t);
         for (int a = 0; a < rings; a++)
             for (int b = 0; b < sides; b++)
                 normals[idx(a, b)] = (positions[idx(a + 1, b)] - positions[idx(a - 1, b)])
@@ -178,8 +192,8 @@ unsigned char encode(float x) {
     return std::lround(255 * (x <= .0031308f ? 12.92f * x : 1.055f * powf(x, 1 / 2.4f) - .055f));
 }
 int main(int argc, char **argv) {
-    if (argc != 5) {
-        std::fprintf(stderr, "render-water WIDTH HEIGHT FIRST_FRAME FRAME_COUNT > frames.rgb\n");
+    if (argc != 5 && argc != 6) {
+        std::fprintf(stderr, "render-water WIDTH HEIGHT FIRST_FRAME FRAME_COUNT [strand|lens] > frames.rgb\n");
         return 1;
     }
     int w = std::atoi(argv[1]), h = std::atoi(argv[2]), first = std::atoi(argv[3]),
@@ -192,7 +206,7 @@ int main(int argc, char **argv) {
     constexpr std::array<float, 4> sampleX = {.375f, .875f, .125f, .625f},
                                    sampleY = {.125f, .375f, .625f, .875f};
     for (int frame = first; frame < first + count; frame++) {
-        water.update(tau * frame / frames);
+        water.update(tau * frame / frames, argc == 6 ? argv[5] : nullptr);
 #pragma omp parallel for schedule(dynamic, 8)
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++) {

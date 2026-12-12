@@ -416,6 +416,20 @@ test('career positions use calendar months without browser-specific date parsing
 
 const { askCloudflare, WorkersAIError } = loadTypeScript('../app/api/assistant/cloudflare.ts');
 
+test('a skill selection exposes only documented links and known technologies', () => {
+  const { readSkills, readSkillFocus } = loadTypeScript('../app/conversation.ts');
+  const generated = selectEvidence(resolveConversation('¿Qué más?', [], 'es'), 'technology', ['PySpark', 'unknown']);
+  assert.equal(generated.view.technologies[0].name, 'PySpark');
+  assert.match(generated.followups[0], /Qué dice el perfil de Tomás sobre PySpark/);
+  assert.deepEqual(readSkills(['fiction', 'PySpark', 'PySpark']).map(item => item.name), ['PySpark']);
+  assert.equal(readSkillFocus({ skill: 'fiction' }), undefined);
+  const skills = ['PySpark', 'Kubernetes'];
+  assert.deepEqual(readSkillFocus({ skill: 'PySpark', role: 'Data Analyst Intern', skills }), {
+    skill: 'PySpark', role: null, skills,
+  });
+  assert.equal(readSkillFocus({ skill: 'Kubernetes', role: 'Data Analyst Intern', skills }).role, 'Data Analyst Intern');
+});
+
 test('Workers AI validates the generated view and distinguishes quota from temporary capacity', async t => {
   const saved = [process.env.CLOUDFLARE_ACCOUNT_ID, process.env.CLOUDFLARE_API_TOKEN];
   process.env.CLOUDFLARE_ACCOUNT_ID = '0'.repeat(32);
@@ -468,6 +482,20 @@ test('Workers AI validates the generated view and distinguishes quota from tempo
     method: 'POST', body: JSON.stringify({ question: 'Compare Python with PySpark', history: ['What technologies does he use?'] }),
   }));
   assert.equal(JSON.parse((await compared.text()).trim()).viewChoice, 'technology');
+  fetch.mock.mockImplementation(async (_url, init) => {
+    const { messages } = JSON.parse(init.body);
+    assert.equal(JSON.parse(messages.at(-1).content).visibleSkill.skill, 'PySpark');
+    return Response.json({ choices: [{ message: { content: JSON.stringify({
+      answer: 'PySpark is listed in the programming section.', purpose: 'portfolio', layout: 'technology', roles: ['intern'], skills: ['Kubernetes'],
+    }) } }] });
+  });
+  const focused = await POST(new Request('http://localhost/api/assistant', {
+    method: 'POST', body: JSON.stringify({ question: 'Where did he use it?', history: ['Compare Kubernetes with PySpark'],
+      visibleSkill: { skill: 'PySpark', skills: ['Kubernetes', 'PySpark'], role: 'Data Analyst Intern' } }),
+  }));
+  const mapped = JSON.parse((await focused.text()).trim());
+  assert.deepEqual(mapped.skills, ['PySpark']);
+  assert.equal(mapped.skillRole, undefined);
   let calls = 0;
   fetch.mock.mockImplementation(async (_url, init) => {
     calls++;

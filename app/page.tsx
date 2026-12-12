@@ -4,9 +4,10 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { CanonicalIntent } from "./assistant";
-import { acceptNarration, ConversationReply, resolveConversation, selectEvidence } from "./conversation";
+import { acceptNarration, ConversationReply, type SkillFocus, resolveConversation, selectEvidence } from "./conversation";
+import { SkillMap } from "./SkillMap";
 import { CareerCanvas } from "./CareerCanvas";
-import { careerChoice, careerRecords, readCanvas, type CareerCanvas as Canvas } from "./career";
+import { careerChoice, readCanvas, type CareerCanvas as Canvas } from "./career";
 import { profile } from "./profile";
 import { explicitLanguage, Language, profileText, speechLanguage, ui } from "./i18n";
 
@@ -96,24 +97,6 @@ function Evidence({ intent, ask, research, language }: { intent: CanonicalIntent
   return <p className="empty-fact">{t.empty}</p>;
 }
 
-function AnswerVisual({ reply, ask, explore, disabled }: { reply: ConversationReply; ask: (question: string) => void; explore: (canvas: Canvas) => void; disabled: boolean }) {
-  const t = ui[reply.language];
-  if (reply.view.type === "clarification" || reply.view.type === "conversation") return null;
-  if (reply.view.type === "profile") return <Evidence intent={reply.intent} ask={ask} research={reply.view.focus === "research"} language={reply.language} />;
-  return <div className={`technology-evidence ${reply.view.type === "comparison" ? "comparison-evidence" : ""}`}>
-    {reply.view.technologies.map(technology => <section key={technology.name} className="technology-detail">
-      <div className="technology-header"><h3>{technology.name}</h3><span className="recorded-label">{t.listed}</span></div>
-      <p className="technology-category">{profileText(technology.category, reply.language)}</p>
-      <div className="evidence-row"><span>{t.confirms}</span><strong>{technology.evidence.length ? t.evidence : t.listedSkill}</strong></div>
-      {technology.evidence.map((evidence, index) => <blockquote key={index}><p>{profileText(evidence.detail, reply.language)}</p><cite><span lang="en">{evidence.role}</span> · {evidence.company}<br />{profileText(evidence.dates, reply.language)}</cite></blockquote>)}
-      {careerRecords.filter(role => technology.evidence.some(item => item.role === role.role && item.company === role.company)).map(role =>
-        <button type="button" className="role-focus" disabled={disabled} key={role.id}
-          onClick={() => explore({ layout: "timeline", roles: [role.id] })}>{t.openMap} · {role.company}</button>)}
-      <details className="source-disclosure"><summary>{t.viewSource}</summary><p>{profileText(technology.source, reply.language)}</p><p>{t.sourceCaveat}</p></details>
-    </section>)}
-  </div>;
-}
-
 export default function Home() {
   const [query, setQuery] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -127,6 +110,7 @@ export default function Home() {
   const [language, setLanguage] = useState<Language>("en");
   const [languageSelected, setLanguageSelected] = useState(false);
   const [canvasSteps, setCanvasSteps] = useState<Canvas[]>([]);
+  const [map, setMap] = useState<(SkillFocus & { turn: number; skills: string[] }) | null>(null);
   const canvas = canvasSteps.at(-1);
   function showCanvas(next: Canvas) {
     const selection = readCanvas(next);
@@ -138,6 +122,7 @@ export default function Home() {
     });
   }
   function openCanvas(selection: Canvas) {
+    setMap(null);
     showCanvas(selection);
     requestAnimationFrame(() => document.getElementById("career-heading")?.focus());
   }
@@ -220,7 +205,7 @@ export default function Home() {
     let quota = false;
     const currentTurn = retryId === undefined || retryId === turns.at(-1)?.id;
     try {
-      const response = await fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", "Accept-Language": plan.language }, body: JSON.stringify({ question: clean, history, dialogue, languageSelected, canvas: currentTurn ? canvas : undefined, language: plan.language }), signal: controller.signal });
+      const response = await fetch("/api/assistant", { method: "POST", headers: { "Content-Type": "application/json", "Accept-Language": plan.language }, body: JSON.stringify({ question: clean, history, dialogue, languageSelected, canvas: currentTurn ? canvas : undefined, visibleSkill: currentTurn && map ? { skill: map.skill, role: map.role, skills: map.skills } : undefined, language: plan.language }), signal: controller.signal });
       if (!response.ok || !response.body) throw new Error(response.status === 429 ? messages.rateLimit : messages.connection);
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
@@ -241,9 +226,16 @@ export default function Home() {
             const narration = acceptNarration(event, plan);
             if (event.mode !== "assistant" || !narration) throw new Error(messages.unexpected);
             answer = narration; complete = true;
-            const evidence = selectEvidence(plan, event.viewChoice);
+            const evidence = selectEvidence(plan, event.viewChoice, event.skills);
             const selected = careerChoice(event.viewChoice);
             if (currentTurn) {
+              if (!selected && (evidence.view.type === "technology" || evidence.view.type === "comparison")) {
+                const records = evidence.view.technologies;
+                const skill = records.find(record => record.name === map?.skill) ?? records[0];
+                const requestedRole = map ? event.skillRole ?? map.role : null;
+                const role = skill.evidence.find(link => link.role === requestedRole)?.role ?? null;
+                setMap({ turn: id, skills: records.map(item => item.name), skill: skill.name, role });
+              } else setMap(null);
               if (selected) showCanvas(selected);
               else if (event.viewChoice === "none" || ["technology", "comparison", "profile"].includes(evidence.view.type)) setCanvasSteps([]);
             }
@@ -289,6 +281,7 @@ export default function Home() {
         {!hasConversation && (
           <div className="suggestions" role="group" aria-label={t.suggested}>
             {[
+              { label: language === "es" ? "Explorar habilidades" : "Explore a skill", question: language === "es" ? "¿Dónde usó Kubernetes?" : "Where did he use Kubernetes?" },
               { label: t.compareRoles, question: t.compareWork },
               { label: t.skills, question: t.askSkills },
               { label: t.education, question: t.askEducation },
@@ -308,10 +301,18 @@ export default function Home() {
           {turn.quota && <h2>{tt.quotaHeading}</h2>}
           {turn.message && <p className="fallback-note" role="status">{turn.message}</p>}
           {turn.quota && <a className="answer-contact quota-contact" href={`mailto:${profile.contact.email}?subject=${encodeURIComponent(tt.quotaSubject)}&body=${encodeURIComponent(tt.quotaBody)}`}>{tt.quotaLink} <Icon name="arrow" /></a>}
-          {turn.status === "ready" && !turn.selection && turn.reply.view.type !== "conversation" && turn.reply.view.type !== "clarification" && <h2>{turn.reply.title}</h2>}
+          {turn.status === "ready" && !turn.selection && turn.reply.view.type === "profile" && <h2>{turn.reply.title}</h2>}
           {turn.status === "ready" && <p className="answer-prose">{turn.reply.answer}</p>}
           {turn.selection && <button className="role-focus" disabled={pending} onClick={() => turn.selection && openCanvas(turn.selection)}>{tt.openMap} <span aria-hidden="true">↓</span></button>}
-          {turn.status === "ready" && !turn.selection && <AnswerVisual reply={turn.reply} disabled={pending} explore={openCanvas} ask={question => { if (!pending && !listening) void ask(question); }} />}
+          {turn.status === "ready" && !turn.selection && turn.reply.view.type === "profile" &&
+            <Evidence intent={turn.reply.intent} research={turn.reply.view.focus === "research"} language={turn.reply.language} ask={question => { if (!pending && !listening) void ask(question); }} />}
+          {turn.status === "ready" && !turn.selection && (turn.reply.view.type === "technology" || turn.reply.view.type === "comparison") &&
+            (map?.turn === turn.id ? <SkillMap records={turn.reply.view.technologies} focus={map} language={turn.reply.language} disabled={pending}
+              select={next => setMap({ ...map, ...next })} explore={openCanvas} /> :
+              <button type="button" className="role-focus" disabled={pending} onClick={() => {
+                if (turn.reply.view.type !== "technology" && turn.reply.view.type !== "comparison") return;
+                setCanvasSteps([]); setMap({ turn: turn.id, skills: turn.reply.view.technologies.map(item => item.name), skill: turn.reply.view.technologies[0].name, role: null });
+              }}>{turn.reply.language === "es" ? "Abrir mapa de habilidades" : "Open skill map"} ↗</button>)}
           {turn.status === "ready" && turn.reply.suggestContact && <a className="answer-contact" href={`mailto:${profile.contact.email}`}>{tt.direct} <Icon name="arrow" /></a>}
           {(turn.status === "failed" || turn.status === "cancelled") && <button className="retry-button" disabled={pending} onClick={() => void ask(turn.question, turn.id)}>{tt.retry}</button>}
           {turn.status === "ready" && index === turns.length - 1 && <div className="followups" aria-label={tt.followups}>{(turn.selection ? (turn.selection.roles.length > 1 ? [tt.onlyAI, tt.onlyIntern] : [tt.compareWork]) : turn.reply.followups).map(question => <button key={question} disabled={pending || listening} onClick={() => void ask(question)}>{question}<span aria-hidden="true"> →</span></button>)}</div>}
