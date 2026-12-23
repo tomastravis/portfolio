@@ -56,7 +56,7 @@ export function resolveLocalRoute(rawQuery: string): AssistantRoute {
 
   const scores = [
     { intent: "experience", score: 0, patterns: [/(experience|work|career|role|journey)/] },
-    { intent: "projects", score: 0, patterns: [/(project|projects)/] },
+    { intent: "projects", score: 0, patterns: [/(project|projects|boatco2|boat)/] },
     { intent: "skills", score: 0, patterns: [/(skills|technology|technologies|stack|tool|tools)/] },
     { intent: "education", score: 0, patterns: [/(education|studies|study|degree|master|university|erasmus)/] },
     { intent: "promotion", score: 0, patterns: [/(promotion|new role|upcoming)/] },
@@ -107,6 +107,8 @@ export function getFactsForScopes(scopes: CanonicalIntent[]) {
         facts.promotion = profile.promotion;
         break;
       case "projects":
+        facts.projects = profile.projects;
+        break;
       case "unknown":
         break;
     }
@@ -128,8 +130,8 @@ export function resolveIntentByCanonical(intent: CanonicalIntent): AssistantResp
     case "projects": {
       return {
         title: "Projects",
-        description: "No project data has been added yet.",
-        items: ["No project data has been added yet."],
+        description: profile.projects[0].name,
+        items: [profile.projects[0].summary, profile.projects[0].url],
       };
     }
     case "skills": {

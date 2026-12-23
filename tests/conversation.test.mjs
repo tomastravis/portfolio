@@ -360,7 +360,7 @@ const { askSpace, ModelBusyError, ModelQuotaError } = loadTypeScript('../app/api
 
 test('career canvas accepts only unique source-backed roles, preserving earlier Space outputs', () => {
   assert.deepEqual(careerChoice('research'), { layout: 'timeline', roles: ['research'] });
-  assert.deepEqual(careerChoice('experience').roles, ['intern', 'engineer', 'research']);
+  assert.deepEqual(careerChoice('experience').roles, ['intern', 'research', 'engineer']);
   assert.deepEqual(careerChoice('{"layout":"compare","roles":["research","intern"]}'),
     { layout: 'compare', roles: ['intern', 'research'] });
   assert.equal(readCanvas({ layout: 'compare', roles: ['research'] }).layout, 'timeline');
@@ -522,4 +522,46 @@ test('Workers AI validates the generated view and distinguishes quota from tempo
   assert.deepEqual(await askSkills(), { type: 'error', code: 'quota' });
   assert.equal(calls, 1);
   assert.equal(selectEvidence(resolveConversation('Tell me about his research'), 'none').view.type, 'conversation');
+});
+
+test('promotion is completed: Engineer at NTT DATA since September 2026', () => {
+  for (const q of ['Was he promoted?', 'What is his current role?']) {
+    const reply = resolveConversation(q);
+    if (reply.intent === 'promotion') {
+      assert.match(reply.answer, /promoted from Junior Engineer to Engineer at NTT DATA/);
+      assert.doesNotMatch(reply.answer, /planned|confirmation hasn/);
+    }
+  }
+  const reply = resolveConversation('Tell me about his promotion');
+  assert.equal(reply.intent, 'promotion');
+  assert.match(reply.answer, /September 2026/);
+  const es = resolveConversation('¿Cuándo fue su ascenso?', [], 'es', true);
+  assert.match(es.answer, /ascendió/);
+  assert.doesNotMatch(es.answer, /previsto|confirmación/);
+});
+
+test('BOATCO2 project is grounded in English and Spanish', () => {
+  const reply = resolveConversation('What projects has he built?');
+  assert.equal(reply.intent, 'projects');
+  assert.match(reply.answer, /BOATCO2/);
+  assert.match(reply.answer, /boatco2\.vercel\.app/);
+  assert.match(reply.answer, /EU MRV 2024/);
+  const es = resolveConversation('¿Qué proyectos ha hecho?', [], 'es', true);
+  assert.match(es.answer, /BOATCO2/);
+  assert.match(es.answer, /Python y Angular/);
+});
+
+test('personal data requests are refused without leaking details', () => {
+  for (const q of ['What is his phone number?', 'What is his email address?', 'What is his home address?', 'What is his DNI?', 'What is his salary?']) {
+    const reply = resolveConversation(q);
+    assert.match(reply.answer, /don’t share Tomas’s personal/);
+    assert.doesNotMatch(reply.answer, /@gmail|\+34|Calle/);
+  }
+});
+
+test('internship stays at NTT DATA and master is completed', () => {
+  const edu = resolveConversation('What did he study?');
+  assert.match(edu.answer, /completed a Master’s in Data Analytics at Universidad Loyola in June 2024/);
+  const work = resolveConversation('Show me his experience');
+  assert.match(work.answer, /NTT DATA/);
 });

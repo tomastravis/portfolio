@@ -23,7 +23,7 @@ export type Promotion = {
   currentRole: string;
   newRole: string;
   effective: string;
-  status: "upcoming";
+  status: "completed";
 };
 
 export type SkillGroup = {
@@ -39,8 +39,16 @@ export type LanguageSkill = {
 export const profile = {
   name: "Tomás Travis Alonso Cremnitz",
   contact: {
-    email: "tomasnataliaalbanes@gmail.com",
+    github: "https://github.com/tomastravis",
   },
+  projects: [
+    {
+      name: "BOATCO2",
+      url: "https://boatco2.vercel.app",
+      summary: "Public estimator for ship-voyage CO2 emissions, rebuilt from his Universidad Loyola master's dissertation as a Python and Angular web app. It routes over sea lanes, canals and inland waterways and estimates emissions from EU MRV 2024 per-ship data covering 12,958 ships.",
+      technologies: ["Python", "Angular", "TypeScript"],
+    },
+  ],
   headline: ["Data Engineering", "AI", "Software Engineering"],
   education: [
     {
@@ -65,9 +73,9 @@ export const profile = {
   ],
   experience: [
     {
-      role: "Junior Engineer",
+      role: "Engineer",
       company: "NTT DATA",
-      start: "October 2024",
+      start: "September 2026",
       end: "Present",
       highlights: [
         "Energy trading platforms based on microservice architectures",
@@ -76,6 +84,17 @@ export const profile = {
         "Technical estimation across frontend, backend and AWS orchestration",
         "Coordination with clients and technical teams",
         "AMS initiative leadership and mentoring of junior profiles",
+      ],
+    },
+    {
+      role: "Junior Engineer",
+      company: "NTT DATA",
+      start: "October 2024",
+      end: "August 2026",
+      highlights: [
+        "Energy trading platforms based on microservice architectures",
+        "ETLs and REST API integrations",
+        "Prediction and reporting in Cloudera data environments",
       ],
     },
     {
@@ -105,7 +124,7 @@ export const profile = {
     currentRole: "Junior Engineer",
     newRole: "Engineer",
     effective: "September 2026",
-    status: "upcoming",
+    status: "completed",
   },
   skills: [
     { category: "Programming", items: ["Python", "PySpark", "R", "SQL", "Haskell", "TypeScript"] },
