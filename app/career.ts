@@ -5,7 +5,7 @@ export type RoleId = typeof roleIds[number];
 export type CareerCanvas = { layout: "timeline" | "compare"; roles: RoleId[] };
 
 const roleTitles = {
-  engineer: "Junior Engineer",
+  engineer: "Engineer",
   intern: "Data Analyst Intern",
   research: "Deep Learning Research Assistant",
 } as const;

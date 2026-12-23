@@ -92,7 +92,7 @@ function Evidence({ intent, ask, research, language }: { intent: CanonicalIntent
   if (intent === "education") return <ol className="timeline">{profile.education.map(item => <li key={item.degree}><span className="timeline-dot" /><div className="fact-date">{profileText("range" in item ? item.range : `${item.start} — ${item.completed}`, language)}</div><h3 lang={item.degree === "Erasmus" ? undefined : "en"}>{item.degree}</h3><p className="fact-subtitle">{item.institution}</p></li>)}</ol>;
   if (intent === "skills") return <div className="skill-map">{profile.skills.map(group => <section key={group.category}><h3>{profileText(group.category, language)}</h3><div className="tags">{group.items.map(item => <button key={item} onClick={() => ask(language === "es" ? `Háblame de ${item}` : `Tell me about ${item}`)}>{item}</button>)}</div></section>)}</div>;
   if (intent === "languages") return <dl className="language-list">{profile.languages.map(item => <div key={item.language}><dt>{profileText(item.language, language)}</dt><dd>{profileText(item.level, language)}</dd></div>)}</dl>;
-  if (intent === "projects") return <p className="empty-fact">{t.noProjects} <a href={`mailto:${profile.contact.email}`}>{t.askWork}</a></p>;
+  if (intent === "projects") return <div className="empty-fact">{profile.projects.map(project => <article key={project.name}><h3><a href={project.url} target="_blank" rel="noreferrer">{project.name} ↗</a></h3><p>{language === "es" ? t.projectSummary : project.summary}</p><p>{project.technologies.join(" · ")}</p></article>)}</div>;
   if (intent === "promotion") return <p className="empty-fact">{t.planned}</p>;
   return <p className="empty-fact">{t.empty}</p>;
 }
@@ -266,7 +266,7 @@ export default function Home() {
           <option value="en" lang="en">English</option>
           <option value="es" lang="es">Español</option>
         </select>
-        <a className="contact-link" href={`mailto:${profile.contact.email}`}>{t.contact} <Icon name="arrow" /></a>
+        <a className="contact-link" href={profile.contact.github} target="_blank" rel="noreferrer">{t.contact} <Icon name="arrow" /></a>
       </div>
     </header>
     <main className="portfolio-main">
@@ -300,7 +300,7 @@ export default function Home() {
           <div className="answer-heading"><span className="answer-mark" aria-hidden="true">t.</span><span>{turn.status === "failed" || turn.status === "cancelled" ? tt.serviceStatus : `Tomas Travis ${turn.reply.language === "es" ? "IA" : "AI"}`}</span>{turn.status === "ready" && turn.reply.view.type !== "conversation" && turn.reply.view.type !== "clarification" && <span className="source-note">{tt.source}</span>}</div>
           {turn.quota && <h2>{tt.quotaHeading}</h2>}
           {turn.message && <p className="fallback-note" role="status">{turn.message}</p>}
-          {turn.quota && <a className="answer-contact quota-contact" href={`mailto:${profile.contact.email}?subject=${encodeURIComponent(tt.quotaSubject)}&body=${encodeURIComponent(tt.quotaBody)}`}>{tt.quotaLink} <Icon name="arrow" /></a>}
+          {turn.quota && <a className="answer-contact quota-contact" href={profile.contact.github} target="_blank" rel="noreferrer">{tt.quotaLink} <Icon name="arrow" /></a>}
           {turn.status === "ready" && !turn.selection && turn.reply.view.type === "profile" && <h2>{turn.reply.title}</h2>}
           {turn.status === "ready" && <p className="answer-prose">{turn.reply.answer}</p>}
           {turn.selection && <button className="role-focus" disabled={pending} onClick={() => turn.selection && openCanvas(turn.selection)}>{tt.openMap} <span aria-hidden="true">↓</span></button>}
@@ -313,7 +313,7 @@ export default function Home() {
                 if (turn.reply.view.type !== "technology" && turn.reply.view.type !== "comparison") return;
                 setCanvasSteps([]); setMap({ turn: turn.id, skills: turn.reply.view.technologies.map(item => item.name), skill: turn.reply.view.technologies[0].name, role: null });
               }}>{turn.reply.language === "es" ? "Abrir mapa de habilidades" : "Open skill map"} ↗</button>)}
-          {turn.status === "ready" && turn.reply.suggestContact && <a className="answer-contact" href={`mailto:${profile.contact.email}`}>{tt.direct} <Icon name="arrow" /></a>}
+          {turn.status === "ready" && turn.reply.suggestContact && <a className="answer-contact" href={profile.contact.github} target="_blank" rel="noreferrer">{tt.direct} <Icon name="arrow" /></a>}
           {(turn.status === "failed" || turn.status === "cancelled") && <button className="retry-button" disabled={pending} onClick={() => void ask(turn.question, turn.id)}>{tt.retry}</button>}
           {turn.status === "ready" && index === turns.length - 1 && <div className="followups" aria-label={tt.followups}>{(turn.selection ? (turn.selection.roles.length > 1 ? [tt.onlyAI, tt.onlyIntern] : [tt.compareWork]) : turn.reply.followups).map(question => <button key={question} disabled={pending || listening} onClick={() => void ask(question)}>{question}<span aria-hidden="true"> →</span></button>)}</div>}
         </section>; })}
