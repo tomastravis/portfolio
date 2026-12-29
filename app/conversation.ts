@@ -8,7 +8,7 @@ export type ConversationView =
   | { type: "technology"; technologies: TechnologyFact[] }
   | { type: "comparison"; technologies: TechnologyFact[] }
   | { type: "profile"; intent: CanonicalIntent; focus?: "research" }
-  | { type: "conversation"; kind: "greeting" | "casual" | "introduction" | "assistant" | "acknowledgement" | "goodbye" | "boundary" | "support" | "language" }
+  | { type: "conversation"; kind: "greeting" | "casual" | "introduction" | "assistant" | "acknowledgement" | "goodbye" | "boundary" | "support" | "language" | "architecture" }
   | { type: "clarification" };
 export type ConversationReply = {
   version: 1; language: Language; intent: CanonicalIntent; title: string; answer: string;
@@ -75,7 +75,7 @@ function normaliseOpening(question: string) {
   return question.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’‘]/g, "'").replace(/\bwho'?s\b/g, "who is").replace(/[^a-z0-9'\s]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-function conversationKind(question: string): Exclude<Extract<ConversationView, { type: "conversation" }>["kind"], "boundary" | "support" | "language"> | null {
+function conversationKind(question: string): Exclude<Extract<ConversationView, { type: "conversation" }>["kind"], "boundary" | "support" | "language" | "architecture"> | null {
   const text = normaliseOpening(question);
   if (/^(?:(?:hey+|hi+|hello|yo|hiya|howdy)(?: there| again| tomas(?: travis)?)?|good (?:morning|afternoon|evening))$/.test(text)) return "greeting";
   const direct = text.replace(/^(?:hey|hi|hello)(?: there)?\s+/, "");
@@ -188,6 +188,23 @@ function skillFollowups(records: TechnologyFact[], usageAnswered: boolean) {
   return questions;
 }
 
+// High-level self-knowledge only: no versions, keys, prompts, endpoints or limits.
+export const architectureAnswer = "I’m a hosted Qwen language model running through Cloudflare Workers AI, called server-side from this Next.js, React and TypeScript site on Vercel. My answers are grounded in Tomas’s structured profile data; the model chooses the wording and a panel, and the app validates that panel and any skills against the profile before rendering. Voice input and spoken replies use your browser’s speech services, so availability and privacy depend on your browser. Internal configuration stays private.";
+
+export function isArchitectureQuestion(question: string): boolean {
+  const text = normaliseOpening(question.replace(/[¿?¡!]/g, " "));
+  if (/\b(?:api key|secret|system prompt|prompt|endpoint|rate limit|token|password|credential)\b/.test(text)) return false;
+  return /\b(?:stack tecnologico|tech stack|technology stack)\b/.test(text)
+    || /\b(?:how (?:do you|does (?:the )?(?:ai|assistant|portfolio|site|app|website)) work|where (?:do you|does (?:the )?(?:ai|assistant|model)) (?:run|come from)|what model (?:are you|is this|do you use)|which model|where does (?:the )?ai come from|how (?:are|were) you (?:built|made)|what (?:are|were) you built with|built with what|architecture of (?:this|the) (?:site|app|portfolio|assistant)|how is (?:this|the) (?:site|app|portfolio|assistant) built|what technologies does (?:this|the) (?:site|app|portfolio|website) use)\b/.test(text)
+    || /\b(?:como funciona(?:s)? (?:la ia|el asistente|este portfolio|esta web|esta app)|donde (?:te ejecutas|se ejecuta|corre|viene)(?: (?:la ia|el modelo|el asistente))?|que modelo (?:eres|usas|es)|cual es tu modelo|como estas (?:hecho|construido)|con que (?:estas|esta) (?:hecho|construido)|arquitectura de (?:este|esta|el|la) (?:portfolio|web|app|asistente)|que tecnologias usa (?:este|esta) (?:portfolio|web|app|sitio)|de donde viene la ia)\b/.test(text);
+}
+
+function architectureReply(): EnglishReply {
+  return { version: 1, intent: "unknown", title: "How I’m built", answer: architectureAnswer,
+    view: { type: "conversation", kind: "architecture" },
+    followups: ["Who is Tomas?", "What technologies does he use?"], suggestContact: false };
+}
+
 function resolveEnglishConversation(question: string, history: string[] = []): EnglishReply {
   const clean = question.trim().slice(0, 240);
   const boundary = scopeReply(clean, history);
@@ -263,6 +280,10 @@ export function resolveConversation(question: string, history: string[] = [], pr
     view: { type: "conversation", kind: "boundary" }, suggestContact: false,
     followups: language === "es" ? ["¿Quién es Tomas?", "Muéstrame su experiencia"] : ["Who is Tomas?", "Show me his experience"],
   };
+  if (isArchitectureQuestion(question)) {
+    const reply = { ...architectureReply(), language };
+    return language === "es" ? spanishReply(reply, question) : reply;
+  }
   const canonical = toRoutingEnglish(question);
   const command = explicitLanguage(question) && normaliseText(question).split(" ").every(word => ["responde", "contesta", "habla", "hablemos", "hablar", "cambia", "cambiar", "sigue", "continua", "puedes", "podemos", "en", "al", "a", "in", "speak", "talk", "answer", "respond", "reply", "continue", "switch", "can", "could", "would", "you", "we", "to", "spanish", "espanol", "english", "ingles", "please", "por", "favor"].includes(word));
   if (command) return { version: 1, language, intent: "unknown", title: language === "es" ? "Idioma" : "Language", answer: language === "es" ? "Claro, seguimos en español. ¿Qué te gustaría saber de Tomas?" : "Of course—we can continue in English. What would you like to know about Tomas?", view: { type: "conversation", kind: "language" }, followups: language === "es" ? ["¿Quién es Tomas?", "Muéstrame su experiencia"] : ["Who is Tomas?", "Show me his experience"], suggestContact: false };
