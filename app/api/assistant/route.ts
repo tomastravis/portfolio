@@ -35,6 +35,11 @@ export async function POST(request: Request) {
       const emit = (value: unknown) => controller.enqueue(encoder.encode(`${JSON.stringify(value)}\n`));
       const timeout = setTimeout(abort, 48_000);
       try {
+        if (reply.view.type === "conversation" && reply.view.kind === "architecture") {
+          emit({ type: "done", language: reply.language, answer: reply.answer, intent: reply.intent, mode: "assistant", provider: "local", viewChoice: "none" });
+          controller.close();
+          return;
+        }
         try {
           const dialogue = readDialogue(body.dialogue);
           const cloudflare = Boolean(process.env.CLOUDFLARE_ACCOUNT_ID || process.env.CLOUDFLARE_API_TOKEN);
